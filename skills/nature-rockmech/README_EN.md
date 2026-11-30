@@ -2,6 +2,11 @@
 
 [中文说明](README.md)
 
+> **The `nature-` prefix is this repository's namespace, not the journal.** This
+> skill serves English-language engineering journals in rock mechanics and mining
+> (IJRMMS, RMRE, TUST, IJMST, JRMGE) and is **not for Nature-portfolio targets** —
+> the stance conflicts; use `nature-polishing` for those.
+
 `nature-rockmech` is an overlay for `nature-skills` that adapts general
 Nature-leaning writing discipline to **rock mechanics / mining engineering**
 submissions to English-language engineering journals: IJRMMS, RMRE, TUST,

@@ -2,6 +2,8 @@
 
 [English](README_EN.md)
 
+> **名字里的 `nature-` 是本仓库的命名空间，不是期刊。** 本技能服务岩石力学与采矿工程**英文工程刊**（IJRMMS、RMRE、TUST、IJMST、JRMGE），**不用于 Nature 系投稿**——两者立场冲突，Nature 系请用 `nature-polishing`。
+
 ## 一、这是什么
 
 `nature-skills` 的**覆盖层技能**，把通用的 Nature 味写作纪律适配到**岩石力学 / 采矿工程英文期刊**投稿。
