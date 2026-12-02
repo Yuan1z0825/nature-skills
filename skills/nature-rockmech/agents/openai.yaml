@@ -1,0 +1,4 @@
+interface:
+  display_name: "Nature Rock Mechanics"
+  short_description: "Rock mechanics and mining engineering journal writing overlay"
+  default_prompt: "Use $nature-rockmech to diagnose and revise this rock-mechanics manuscript for IJRMMS/RMRE/TUST submission, citing the evidence ID behind each rule."

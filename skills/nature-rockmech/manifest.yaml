@@ -1,0 +1,87 @@
+name: nature-rockmech
+version: 0.1.0
+description: >
+  Declarative manifest for the rock-mechanics / mining-engineering overlay.
+  SKILL.md uses this to decide which fragments to load for a given polishing,
+  restructuring, or diagnosis request. Extends nature-polishing; does not
+  replace it.
+
+always_load:
+  # Shared layer — same four core files every Nature skill loads
+  - ../nature-shared/core/reader-workflow.md
+  - ../nature-shared/core/paper-type-taxonomy.md
+  - ../nature-shared/core/ethics.md
+  - ../nature-shared/core/terminology-ledger.md
+  # Overlay-local core
+  - static/core/failure-modes-rockmech.md
+  - static/core/output-format.md
+  - references/terminology-baseline.md
+
+axes:
+  paper_type:
+    detect: |
+      Decide what kind of rock-mechanics paper is being handled. Use
+      experimental when the primary evidence is laboratory testing;
+      numerical when the primary evidence is simulation with calibration;
+      mixed when two evidence chains must interlock (test-calibrated
+      extrapolation, or monitoring plus inversion); review for secondary
+      literature organization; research for pure theory or analytical
+      solutions. Default to experimental.
+    values:
+      experimental: static/fragments/paper_type/experimental.md
+      numerical:    static/fragments/paper_type/numerical.md
+      mixed:        static/fragments/paper_type/mixed.md
+      review:       static/fragments/paper_type/review.md
+      research:     static/fragments/paper_type/research.md
+    default: experimental
+    multi: false
+
+  journal:
+    detect: |
+      English-language engineering journals only.
+      Use ijrmms for International Journal of Rock Mechanics and Mining
+      Sciences, rmre for Rock Mechanics and Rock Engineering, ijmst for
+      International Journal of Mining Science and Technology. Use
+      elsevier-rockmech for any other English engineering title (TUST, JRMGE,
+      IJCST) or when the target is unstated.
+      Never route Nature-portfolio targets here: the stance conflicts; see
+      references/nature-tier-contrast.md.
+    values:
+      elsevier-rockmech: static/fragments/journal/elsevier-rockmech.md
+      ijrmms:            static/fragments/journal/ijrmms.md
+      rmre:              static/fragments/journal/rmre.md
+      ijmst:             static/fragments/journal/ijmst.md
+    default: elsevier-rockmech
+    multi: false
+
+references:
+  on_demand:
+    - condition: the manuscript concerns borehole pressure relief, destressing, rockburst, coal bump, anti-burst support, or microseismic/AE early warning
+      path: references/topic-borehole-relief-rockburst.md
+    - condition: the user questions where a rule comes from, or a rule needs tracing back to published samples
+      path: references/evidence-matrix.md
+    - condition: whole-manuscript consistency audit, or local discrepancies suggest wider terminology, unit, or number drift
+      path: ../nature-shared/core/consistency-sweep.md
+    - condition: Results or full main text needs compression, or the boundary between main text and supplementary material must be decided
+      path: ../nature-shared/core/main-text-discipline.md
+    - condition: any Discussion restructuring, repairing the reverse-funnel movement, or separating interpretation from Results replay
+      path: ../nature-shared/core/discussion-argument-language.md
+    - condition: auditing rockburst classification wording, or aligning rockburst versus strainburst versus fault-slip usage with the field's own taxonomy
+      path: references/topic-borehole-relief-rockburst.md
+    - condition: the user explicitly asks about a Nature-portfolio target, or someone proposes Nature-side moves such as cutting main figures for Extended Data, adding `Here we show`, or deleting the Limitations section, and the proposal must be rebutted
+      path: references/nature-tier-contrast.md
+
+status:
+  layer: Beta
+  basis: >
+    36 slots: 35 full-text engineering-journal papers extracted and
+    reverse-engineered (references/evidence-matrix.md). Ten Nature Portfolio
+    contrast samples (N01-N10) across four tiers replace the inherited
+    description with measured values. Not Stable because the rules have not
+    been validated on a real submission.
+  known_gaps:
+    - "slot 31 (IJRMMS stance sample) has a DOI but no PDF"
+    - "all five Scientific Reports samples come from one journal; npj and Communications Earth & Environment remain unmeasured"
+    - "the flagship journals themselves (Nature, Nature Geoscience) still have no pressure-relief sample; N10 is Nature Communications on fault mechanics"
+    - "mesh independence is reported by 3 of 35 engineering samples and 0 of 10 Nature samples, so it stays a recommendation"
+    - "no sample reports Rayleigh damping parameters; E12 and N06 give local damping only"
