@@ -757,4 +757,4 @@ After adding a skill, update the [Skill Index](#6-skill-index) table:
 
 ## 8. Star History
 
-[![Star History Chart](assets/star-history-20261201T023348Z.svg)](https://star-history.com/#Yuan1z0825/nature-skills&Date)
+[![Star History Chart](assets/star-history-20261204T022744Z.svg)](https://star-history.com/#Yuan1z0825/nature-skills&Date)
