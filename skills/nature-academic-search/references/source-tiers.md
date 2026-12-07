@@ -33,6 +33,7 @@ Every academic data source is classified by reliability tier to guide automated 
 | Source | Method | Risk |
 |--------|--------|------|
 | Google Scholar | HTML scrape | CAPTCHA blocks, IP bans |
+| Google Scholar via SearchApi (optional) | JSON API, `SEARCHAPI_API_KEY` ([setup](../static/core/routing-and-ops.md#google-scholar-as-json-optional)) | Still T3: discovery only, no DOI in results |
 | Web of Science | Institution proxy required | Access varies |
 | Scopus | Institution proxy required | Access varies |
 | CNKI / 万方 | No programmatic access | Chinese only, manual download |
