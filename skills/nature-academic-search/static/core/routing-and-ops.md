@@ -26,7 +26,7 @@ Quick guide:
 | Elsevier / Scopus / ScienceDirect | pybliometrics config | [dev.elsevier.com](https://dev.elsevier.com/) | Depends on API entitlement |
 | Firecrawl (publisher pages, PDF text) | `FIRECRAWL_API_KEY` | [firecrawl.dev](https://www.firecrawl.dev/?utm_source=nature-skills&utm_medium=integration) | 1,000 credits/month on the free plan |
 | SpecStream Extract (publisher pages, PDF, Word and Excel text) | `SPECSTREAM_API_KEY` | [specstream.ai](https://specstream.ai/extract-api?utm_source=nature-skills&utm_medium=integration) | $10 of credit at sign-up, no card |
-| WebRouter (publisher pages, PDF text) | none | [github.com/Nimbleway/webrouter](https://github.com/Nimbleway/webrouter) | No key or account; uses free keyless readers |
+| WebRouter (publisher pages, PDF text, web search) | none | [github.com/Nimbleway/webrouter](https://github.com/Nimbleway/webrouter) | No key or account; uses free keyless readers and search |
 
 Set Semantic Scholar / NCBI keys via `export` or `.env` file. Elsevier keys are read from the local pybliometrics config, normally `~/.config/pybliometrics.cfg`; do not copy API keys into this plugin.
 
@@ -111,6 +111,24 @@ uvx webrouter extract -p jina https://www.nature.com/articles/s41586-021-03819-2
 ```
 
 The URL is sent to the reader named by `provider` in the JSON output. A provider key already in the environment, such as `FIRECRAWL_API_KEY`, lets WebRouter use that service too, and a read it serves is billed by that provider. Run the same check on the output: it must hold the abstract or article body, otherwise continue with the other tools and report the gap.
+
+### Web search for works the indexes miss (optional, T3)
+
+When PubMed, CrossRef, arXiv and Semantic Scholar return nothing for an exact title, or the work is a thesis, report or Chinese-language paper they do not index, WebRouter can stand in for the Google Scholar step without a key, an account or HTML scraping. `uvx webrouter search` sends the query to a free keyless search backend and prints JSON with ranked results (`title`, `url`, `content`):
+
+```bash
+uvx webrouter search -n 5 --no-data-apis '"Highly accurate protein structure prediction with AlphaFold"' \
+  | jq -r '.results[] | "\(.title)\t\(.url)"'
+```
+
+`--include-domain` keeps the results on one site, for example CNKI thesis and journal pages, arXiv, or a WHO report:
+
+```bash
+uvx webrouter search -n 5 --no-data-apis --include-domain cnki.net '深度学习 蛋白质结构预测' \
+  | jq -r '.results[] | "\(.title)\t\(.url)"'
+```
+
+The query is sent to the backend named by `provider` in the JSON output. A provider key already in the environment, such as `TAVILY_API_KEY`, lets WebRouter use that service too, and a search it serves is billed by that provider. These are T3 results: a search hit is a lead, not a record. Warn the user, take the DOI, PMID or arXiv ID from the page and verify it with `scripts/format-converter.py` or CrossRef before citing; read the page itself with `uvx webrouter extract` above. Report CNKI / 万方 hits as found but not verified when no DOI is given.
 
 ## Error handling
 
