@@ -41,6 +41,7 @@
 - Optional: with `FIRECRAWL_API_KEY` set, [Firecrawl](https://www.firecrawl.dev/?utm_source=nature-skills&utm_medium=integration) can read publisher pages that need JavaScript and open-access PDFs as Markdown when the built-in fetch tools return no article text.
 - Optional: with `SPECSTREAM_API_KEY` set, [SpecStream Extract](https://specstream.ai/extract-api?utm_source=nature-skills&utm_medium=integration) can read publisher pages, open-access PDFs and the Word and Excel files of supplementary materials, at $0.80 per 1,000 pages; a page that gives no text is not charged.
 - Optional: with no API key or account, [WebRouter](https://github.com/Nimbleway/webrouter) can read publisher pages as Markdown through `uvx webrouter extract`, and open-access PDFs with `-p jina`. It helps when no Firecrawl or SpecStream key is set.
+- Optional: for a title, thesis, report or Chinese-language paper that PubMed, CrossRef and arXiv do not find, `uvx webrouter search` runs a web search with no key, and `--include-domain cnki.net` keeps it on CNKI pages; treat the results as leads and verify the DOI or PMID before citing.
 
 ## Boundaries
 

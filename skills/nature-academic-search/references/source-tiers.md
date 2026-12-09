@@ -33,6 +33,7 @@ Every academic data source is classified by reliability tier to guide automated 
 | Source | Method | Risk |
 |--------|--------|------|
 | Google Scholar | HTML scrape | CAPTCHA blocks, IP bans |
+| Web search (WebRouter, keyless) | `uvx webrouter search` | Search results, not bibliographic records; verify DOI / PMID before citing |
 | Web of Science | Institution proxy required | Access varies |
 | Scopus | Institution proxy required | Access varies |
 | CNKI / 万方 | No programmatic access | Chinese only, manual download |
