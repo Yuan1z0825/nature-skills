@@ -28,6 +28,7 @@ Quick guide:
 | SpecStream Extract (publisher pages, PDF, Word and Excel text) | `SPECSTREAM_API_KEY` | [specstream.ai](https://specstream.ai/extract-api?utm_source=nature-skills&utm_medium=integration) | $10 of credit at sign-up, no card |
 | WebRouter (publisher pages, PDF text, web search) | none | [github.com/Nimbleway/webrouter](https://github.com/Nimbleway/webrouter) | No key or account; uses free keyless readers and search |
 | SearchApi (Google Scholar results as JSON) | `SEARCHAPI_API_KEY` | [searchapi.io](https://www.searchapi.io/docs/google-scholar) | 100 free requests at sign-up, no card |
+| TinyFish (publisher pages, PDF text, paper and web search) | `TINYFISH_API_KEY` | [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) | One key for Fetch and Search |
 
 Set Semantic Scholar / NCBI keys via `export` or `.env` file. Elsevier keys are read from the local pybliometrics config, normally `~/.config/pybliometrics.cfg`; do not copy API keys into this plugin.
 
@@ -113,6 +114,18 @@ uvx webrouter extract -p jina https://www.nature.com/articles/s41586-021-03819-2
 
 The URL is sent to the reader named by `provider` in the JSON output. A provider key already in the environment, such as `FIRECRAWL_API_KEY`, lets WebRouter use that service too, and a read it serves is billed by that provider. Run the same check on the output: it must hold the abstract or article body, otherwise continue with the other tools and report the gap.
 
+With `TINYFISH_API_KEY` set, TinyFish Fetch is another reader for publisher pages and open-access PDFs. One call takes 1 to 10 URLs, renders pages that need JavaScript, and returns each page's main text as Markdown:
+
+```bash
+curl -s --max-time 150 https://api.fetch.tinyfish.ai \
+  -H "X-API-Key: $TINYFISH_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"urls": ["https://www.nature.com/articles/s41586-021-03819-2"], "format": "markdown"}' \
+  | jq -r '.results[0].text' > page.md
+```
+
+The URLs are sent to the TinyFish API. A URL that could not be read does not fail the call: it is listed in `errors` with a code such as `bot_blocked`, `login_required`, `timeout` or `page_not_found`, while the other URLs still come back in `results`. Check `errors` first, and do not retry a `login_required` page without access. Run the same check on the output: it must hold the abstract or article body, otherwise continue with the other tools and report the gap.
+
 ### Web search for works the indexes miss (optional, T3)
 
 When PubMed, CrossRef, arXiv and Semantic Scholar return nothing for an exact title, or the work is a thesis, report or Chinese-language paper they do not index, WebRouter can stand in for the Google Scholar step without a key, an account or HTML scraping. `uvx webrouter search` sends the query to a free keyless search backend and prints JSON with ranked results (`title`, `url`, `content`):
@@ -130,6 +143,28 @@ uvx webrouter search -n 5 --no-data-apis --include-domain cnki.net '深度学习
 ```
 
 The query is sent to the backend named by `provider` in the JSON output. A provider key already in the environment, such as `TAVILY_API_KEY`, lets WebRouter use that service too, and a search it serves is billed by that provider. These are T3 results: a search hit is a lead, not a record. Warn the user, take the DOI, PMID or arXiv ID from the page and verify it with `scripts/format-converter.py` or CrossRef before citing; read the page itself with `uvx webrouter extract` above. Report CNKI / 万方 hits as found but not verified when no DOI is given.
+
+With `TINYFISH_API_KEY` set, TinyFish Search can run the same lookups. `domain_type=research_paper` searches papers and returns `authors`, `venue`, `year`, `cited_by_count` and, when one exists, `pdf_url` for each result; `pub_year_min` / `pub_year_max` bound the publication year:
+
+```bash
+curl -s -G https://api.search.tinyfish.ai \
+  -H "X-API-Key: $TINYFISH_API_KEY" \
+  --data-urlencode 'query="Highly accurate protein structure prediction with AlphaFold"' \
+  -d domain_type=research_paper \
+  | jq -r '.results[] | "\(.year)\t\(.venue)\t\(.title)\t\(.url)"'
+```
+
+For CNKI and other sites, use an ordinary web search with `include_domains` (comma-separated) and `language`:
+
+```bash
+curl -s -G https://api.search.tinyfish.ai \
+  -H "X-API-Key: $TINYFISH_API_KEY" \
+  --data-urlencode 'query=深度学习 蛋白质结构预测' \
+  -d include_domains=cnki.net -d language=zh \
+  | jq -r '.results[] | "\(.title)\t\(.url)"'
+```
+
+The query is sent to the TinyFish API. The same T3 rules apply: a hit is a lead, not a record. Take the DOI, PMID or arXiv ID from the result or the page and verify it before citing; read the page itself with TinyFish Fetch above.
 
 ### Google Scholar as JSON (optional)
 
