@@ -42,6 +42,7 @@
 - 可选：设置 `SPECSTREAM_API_KEY` 后，也可用 [SpecStream Extract](https://specstream.ai/extract-api?utm_source=nature-skills&utm_medium=integration) 读取出版社页面、开放获取 PDF 以及补充材料中的 Word 和 Excel 文件，每 1,000 页 0.80 美元，未读到正文的页面不计费。
 - 可选：不需要 API key 或账号，也可用 [WebRouter](https://github.com/Nimbleway/webrouter) 通过 `uvx webrouter extract` 把出版社页面读成 Markdown；开放获取 PDF 加 `-p jina`。适合没有设置 Firecrawl 或 SpecStream key 的情况。
 - 可选：PubMed、CrossRef、arXiv 都检索不到的题名、学位论文、报告或中文文献，可用 `uvx webrouter search` 做不需要 key 的网页检索，`--include-domain cnki.net` 可限定到知网页面；结果只作为线索，引用前回到 DOI 或 PMID 核实。
+- 可选：设置 `SEARCHAPI_API_KEY` 后，可用 [SearchApi](https://www.searchapi.io/docs/google-scholar) 以 JSON 获取 Google Scholar 检索结果（标题、链接、出处、被引次数、PDF 链接）以及某篇文献的施引文献列表；这些结果仍只作发现线索，需回到 DOI 记录或 PubMed 核实。
 
 ## 边界
 

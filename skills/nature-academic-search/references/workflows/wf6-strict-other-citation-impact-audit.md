@@ -55,6 +55,10 @@ definition, state the changed rule explicitly.
 2. **Retrieve citing papers with source coverage stated.**
    - Prefer citation-graph sources when available: Scopus, Web of Science,
      Semantic Scholar, OpenAlex, CrossRef cited-by, publisher cited-by pages.
+   - Google Scholar's cited-by list can be added as JSON when
+     `SEARCHAPI_API_KEY` is set: see
+     [Google Scholar as JSON](../../static/core/routing-and-ops.md#google-scholar-as-json-optional).
+     Resolve each citing paper to a DOI before classifying it.
    - Use multiple sources when possible, then deduplicate with
      [Dedup Engine](../dedup-engine.md).
    - Report which sources were checked and which were unavailable. Do not imply

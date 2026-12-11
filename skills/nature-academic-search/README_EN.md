@@ -42,6 +42,7 @@
 - Optional: with `SPECSTREAM_API_KEY` set, [SpecStream Extract](https://specstream.ai/extract-api?utm_source=nature-skills&utm_medium=integration) can read publisher pages, open-access PDFs and the Word and Excel files of supplementary materials, at $0.80 per 1,000 pages; a page that gives no text is not charged.
 - Optional: with no API key or account, [WebRouter](https://github.com/Nimbleway/webrouter) can read publisher pages as Markdown through `uvx webrouter extract`, and open-access PDFs with `-p jina`. It helps when no Firecrawl or SpecStream key is set.
 - Optional: for a title, thesis, report or Chinese-language paper that PubMed, CrossRef and arXiv do not find, `uvx webrouter search` runs a web search with no key, and `--include-domain cnki.net` keeps it on CNKI pages; treat the results as leads and verify the DOI or PMID before citing.
+- Optional: with `SEARCHAPI_API_KEY` set, [SearchApi](https://www.searchapi.io/docs/google-scholar) returns Google Scholar results as JSON (title, link, source line, cited-by count, PDF link) and the list of papers citing a result; they stay discovery aids, checked against DOI records or PubMed.
 
 ## Boundaries
 

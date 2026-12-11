@@ -27,6 +27,7 @@ Quick guide:
 | Firecrawl (publisher pages, PDF text) | `FIRECRAWL_API_KEY` | [firecrawl.dev](https://www.firecrawl.dev/?utm_source=nature-skills&utm_medium=integration) | 1,000 credits/month on the free plan |
 | SpecStream Extract (publisher pages, PDF, Word and Excel text) | `SPECSTREAM_API_KEY` | [specstream.ai](https://specstream.ai/extract-api?utm_source=nature-skills&utm_medium=integration) | $10 of credit at sign-up, no card |
 | WebRouter (publisher pages, PDF text, web search) | none | [github.com/Nimbleway/webrouter](https://github.com/Nimbleway/webrouter) | No key or account; uses free keyless readers and search |
+| SearchApi (Google Scholar results as JSON) | `SEARCHAPI_API_KEY` | [searchapi.io](https://www.searchapi.io/docs/google-scholar) | 100 free requests at sign-up, no card |
 
 Set Semantic Scholar / NCBI keys via `export` or `.env` file. Elsevier keys are read from the local pybliometrics config, normally `~/.config/pybliometrics.cfg`; do not copy API keys into this plugin.
 
@@ -129,6 +130,23 @@ uvx webrouter search -n 5 --no-data-apis --include-domain cnki.net '深度学习
 ```
 
 The query is sent to the backend named by `provider` in the JSON output. A provider key already in the environment, such as `TAVILY_API_KEY`, lets WebRouter use that service too, and a search it serves is billed by that provider. These are T3 results: a search hit is a lead, not a record. Warn the user, take the DOI, PMID or arXiv ID from the page and verify it with `scripts/format-converter.py` or CrossRef before citing; read the page itself with `uvx webrouter extract` above. Report CNKI / 万方 hits as found but not verified when no DOI is given.
+
+### Google Scholar as JSON (optional)
+
+Google Scholar has no public API, and scraping it runs into CAPTCHAs (see [Source Tiers](../../references/source-tiers.md)). With `SEARCHAPI_API_KEY` set, [SearchApi](https://www.searchapi.io/docs/google-scholar) returns the same result page as JSON:
+
+```bash
+curl -s -G https://www.searchapi.io/api/v1/search \
+  -H "Authorization: Bearer $SEARCHAPI_API_KEY" \
+  --data-urlencode "engine=google_scholar" \
+  --data-urlencode "q=graph neural network potentials" \
+  --data-urlencode "as_ylo=2024" \
+  | jq '.organic_results[] | {title, link, publication, cited_by: .inline_links.cited_by.total, cites_id: .inline_links.cited_by.cites_id, pdf: .resource.link}'
+```
+
+`as_ylo` / `as_yhi` limit the publication years, `num` takes up to 20 results per call and `page` starts at 1. To list the papers that cite a result, send its `cites_id` as `cites=<id>` in place of `q` (adding `q` searches within those citing papers). Each item has `title`, `link`, `publication` (authors, venue, year and host as Scholar prints them), `snippet`, `inline_links.cited_by.total`, and `resource.link` when Scholar shows a PDF or HTML copy. A query with no hits answers HTTP 200 with an `error` field and no `organic_results`; an invalid key answers HTTP 401.
+
+The query is sent to the SearchApi API, and each call is one request on the SearchApi plan. The tier does not change: Google Scholar stays T3, a discovery aid. The `publication` line is often cut short with `…` and carries no DOI, so resolve each pick through CrossRef or PubMed before citing it, and label cited-by counts as Google Scholar's, since they differ from CrossRef and Semantic Scholar counts.
 
 ## Error handling
 
