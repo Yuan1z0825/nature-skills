@@ -32,6 +32,8 @@ If a publisher page returns no article text to the built-in fetch tools because 
 
 With `SPECSTREAM_API_KEY` set, SpecStream Extract can read the same pages and open-access PDFs: `POST https://api.specstream.ai/v1/extract` with `{"urls": ["<url>"]}`, text in `data.results[].text`. Use the text only when `status` is `ok`, and run the same abstract or body check. If `read_from` is `archive`, the text is a stored copy dated by `captured_at`: cite that date or confirm the claim on the live page.
 
+With `TINYFISH_API_KEY` set, TinyFish Fetch can read the same pages and open-access PDFs: `POST https://api.fetch.tinyfish.ai` with header `X-API-Key` and body `{"urls": ["<url>"], "format": "markdown"}`, text in `results[].text`. A URL it could not read is listed in `errors[]` with a code (`bot_blocked`, `login_required`, ...); run the same abstract or body check on what it returns.
+
 ## Search quality rules
 
 - Prefer precision over volume. A useful answer is usually 3-8 candidates, not 50 loosely related papers.
