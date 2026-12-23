@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,6 +36,26 @@ class PlotTemplatePathTests(unittest.TestCase):
         self.assertNotEqual(
             module.with_extension(Path("Fig.2"), ".pdf"), module.with_extension(Path("Fig.3"), ".pdf")
         )
+
+
+class HeatmapTutorialTests(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "requires matplotlib")
+    def test_paired_heatmap_preserves_zero_and_unavailable_values(self) -> None:
+        tutorials = (SCRIPTS.parent / "references/tutorials.md").read_text(encoding="utf-8")
+        example = tutorials.split("## Tutorial 4:", 1)[1].split("```python\n", 1)[1].split("```", 1)[0]
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                [sys.executable, "-c", example], cwd=tmp, capture_output=True, text=True,
+                env={**os.environ, "MPLBACKEND": "Agg"},
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            out = Path(tmp) / "figures"
+            svg = ET.parse(out / "heatmap.svg")
+            labels = ["".join(node.itertext()) for node in svg.iter("{http://www.w3.org/2000/svg}text")]
+            self.assertEqual(labels.count("0"), 2)  # A measured zero and a tie.
+            for label in ("+4", "−1", "Timeout", "—"):
+                self.assertIn(label, labels)
+            self.assertTrue((out / "heatmap.pdf").is_file())
 
 
 class ValidateFigureWidthTests(unittest.TestCase):

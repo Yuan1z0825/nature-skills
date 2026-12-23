@@ -352,12 +352,15 @@ The size that matters is the size a reader sees on the typeset page, not the
 - Verify hierarchy after rendering: neutral baselines should not appear stronger than the proposed method or primary evidence.
 - Do not repurpose a sequential light-to-dark palette as unrelated categorical colors merely because the hues look attractive.
 - Check grayscale and color-vision robustness, then inspect the actual figure because metrics do not encode which series should dominate attention.
+- At column width, trace the boundary between adjacent fills. If two categories merge, add a direct label, a contrasting outline or a different line style. Keep the same category recognisable across panels.
 
 ## Transformation and paired-effect checks
 
 - `numpy.interp` requires increasing `xp`. Use `scripts/figure_safety.py::interp_monotone`, or explicitly assert monotonicity and reverse/sort `xp` and `fp` together. Plausible-looking output is not evidence of correctness.
 - Do not plan one figure per source table. Group panels by the distinct claims they support.
 - When repeated units are matched, inspect paired differences. Broad between-dataset or between-subject heterogeneity can make four marginal distributions overlap even when the within-unit effect is strong; use a paired-difference view when the scientific claim is paired.
+- Match rows by case identifier before subtracting. Check one gain, one loss, a tie and an incomplete pair against the source wherever available. Use the same units, sign convention and set of pairs in the plot, caption and Results. See [the paired heatmap](tutorials.md#tutorial-4-heatmap-of-paired-errors-and-signed-reductions).
+- Reopen the exported figure at its intended width. Check a measured zero, a rounded small value and a missing entry separately. Increase precision or label a threshold if rounding changes the interpretation. Retain the source values, plotting code and a vector version with editable text for revisions.
 
 ## Export checks
 

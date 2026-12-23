@@ -18,6 +18,10 @@ archetypes and the same-level-repetition test.
   paper and build the shortest sufficient evidence chain.
 - Stay mainly in past tense.
 - Report what was observed, under what conditions, with what quantitative support.
+- For a comparison tied to a figure, check the direction of the difference,
+  units and denominator against the plotted cases. Keep any exception that
+  changes the conclusion next to the claim. For incomplete benchmarks, use
+  the [worked example](../../../references/experiments.md#writing-from-a-paired-comparison).
 - Use statistics correctly and sparingly. Every test needs a stated hypothesis.
 - Keep core discovery and necessary support in the main text. Route robustness,
   non-central heterogeneity, provenance detail, alternative inference, and edge
