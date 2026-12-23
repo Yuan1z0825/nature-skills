@@ -35,6 +35,8 @@ NS = {
     "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
 }
 
+SHAPE_KINDS = {"sp": "text", "pic": "image", "graphicFrame": "table", "cxnSp": "connector"}
+
 AI_PATTERNS = [
     ("一句话总结", re.compile(r"一句话总结")),
     ("最有价值的后续方向", re.compile(r"最有价值的后续方向")),
@@ -176,10 +178,15 @@ def group_transform(node):
     return compose(orientation(xfrm, x, y, w, h), mapping)
 
 
-def transformed_bounds(bounds, transform):
+def transformed_bounds(bounds, transform, *, straight_connector=False):
     left, top, width, height = bounds
     a, b, c, d, e, f = transform
-    points = [(a*x+c*y+e, b*x+d*y+f) for x in (left, left+width) for y in (top, top+height)]
+    # A straight connector runs along the diagonal before flips and rotation.
+    # Transforming its two unused corners can falsely put it off the slide.
+    vertices = [(left, top), (left + width, top + height)]
+    if not straight_connector:
+        vertices.extend([(left, top + height), (left + width, top)])
+    points = [(a*x+c*y+e, b*x+d*y+f) for x, y in vertices]
     # Ignore sub-EMU floating-point noise at exact rotations and slide edges.
     x = math.floor(min(p[0] for p in points) + 1e-6)
     y = math.floor(min(p[1] for p in points) + 1e-6)
@@ -195,16 +202,20 @@ def extract_shapes(root: ET.Element) -> list[ShapeInfo]:
         name = local_name(node.tag)
         if name == "grpSp":
             transform = compose(transform, group_transform(node))
-        elif name in {"sp", "pic", "graphicFrame"}:
+        elif name in SHAPE_KINDS:
             bounds = shape_bounds(node)
             if bounds is None:
                 return
             xfrm = node.find(".//a:xfrm", NS)
             if xfrm is None:
                 xfrm = node.find(".//p:xfrm", NS)
-            bounds = transformed_bounds(bounds, compose(transform, orientation(xfrm, *bounds)))
+            kind = SHAPE_KINDS[name]
+            geom = node.find("./p:spPr/a:prstGeom", NS) if kind == "connector" else None
+            straight = geom is not None and geom.get("prst") in {"line", "straightConnector1"}
+            bounds = transformed_bounds(
+                bounds, compose(transform, orientation(xfrm, *bounds)), straight_connector=straight
+            )
             cropped, crops = crop_info(node)
-            kind = "image" if name == "pic" else "table" if name == "graphicFrame" else "text"
             shapes.append(ShapeInfo(kind, *bounds, text_from_node(node), cropped, crops))
             return
         for child in node:
@@ -297,7 +308,11 @@ def near_miss_pairs(values: list[tuple[int, ShapeInfo]], threshold_min: int, thr
 
 
 def add_alignment_findings(findings: list[Finding], slide_no: int, shapes: list[ShapeInfo]) -> None:
-    meaningful = [s for s in shapes if s.width > EMU_PER_POINT * 20 and s.height > EMU_PER_POINT * 12]
+    # Connector endpoints do not define layout edges for nearby boxes.
+    meaningful = [
+        s for s in shapes
+        if s.kind != "connector" and s.width > EMU_PER_POINT * 20 and s.height > EMU_PER_POINT * 12
+    ]
     min_delta = 2 * EMU_PER_POINT
     max_delta = 8 * EMU_PER_POINT
     emitted = 0

@@ -64,3 +64,49 @@ def test_real_out_of_bounds_group_still_blocks(tmp_path):
             zf.writestr("ppt/slides/slide1.xml", ET.tostring(slide))
         result = audit.audit_pptx(path)
         assert any(f["code"] == "shape_out_of_bounds" for f in result["findings"]) == expected
+
+
+def connector(x, y, w, h, *, preset="line", attrs=""):
+    return (f'<p:cxnSp><p:spPr><a:xfrm {attrs}><a:off x="{x}" y="{y}"/>'
+            f'<a:ext cx="{w}" cy="{h}"/></a:xfrm><a:prstGeom prst="{preset}">'
+            '<a:avLst/></a:prstGeom></p:spPr></p:cxnSp>')
+
+
+def test_connector_bounds_in_audit(tmp_path):
+    slides = [
+        connector(800, 100, 200, 0),  # Horizontal, ends exactly at the right edge.
+        connector(800, 100, 201, 0),
+        connector(100, -1, 0, 200),  # Vertical, starts above the slide.
+        group(connector(1400, 100, 200, 100, preset="bentConnector3")),
+        group(connector(1400, 100, 200, 100, preset="curvedConnector3"), x=900),
+    ]
+    path = tmp_path / "connectors.pptx"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("ppt/presentation.xml", f'<p:presentation xmlns:p="{audit.NS["p"]}"><p:sldSz cx="1000" cy="750"/></p:presentation>')
+        for i, content in enumerate(slides, 1):
+            zf.writestr(f"ppt/slides/slide{i}.xml", ET.tostring(root(content)))
+
+    result = audit.audit_pptx(path)
+    assert [s["shape_count"] for s in result["slides"]] == [1] * len(slides)
+    assert [f["slide"] for f in result["findings"] if f["code"] == "shape_out_of_bounds"] == [2, 3, 5]
+    assert audit.should_fail(result, "high")
+
+
+def test_rotated_straight_connectors_use_only_the_two_endpoints():
+    # After a 45-degree turn the diagonal is vertical. Empty corners of its
+    # original box would extend past the left edge.
+    for preset in ("line", "straightConnector1"):
+        line = connector(0, 100, 100, 100, preset=preset, attrs='rot="2700000"')
+        assert bounds(line) == (50, 79, 0, 142)
+        flipped = connector(0, 100, 100, 100, preset=preset, attrs='rot="2700000" flipH="1"')
+        assert bounds(flipped) == (-21, 150, 142, 0)
+
+
+def test_connectors_do_not_generate_alignment_warnings():
+    pt = audit.EMU_PER_POINT
+    content = shape(0, 0, 50 * pt, 50 * pt) + connector(3 * pt, 0, 30 * pt, 30 * pt)
+    shapes = audit.extract_shapes(root(content))
+    assert [s.kind for s in shapes] == ["text", "connector"]
+    findings = []
+    audit.add_alignment_findings(findings, 1, shapes)
+    assert findings == []
