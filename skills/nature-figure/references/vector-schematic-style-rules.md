@@ -73,6 +73,12 @@ the figure's own story needs it; say so in the brief when a rule is bent.
 
 ## Structure
 
+- Group operations by stage, give each group a short heading in the
+  manuscript language and colour nodes by role. Trace each arrow to the
+  step that consumes its input. For example, when a reference solution
+  serves only to score a prediction, draw both paths into the error
+  calculation. An arrow from the reference to the predictor would imply
+  that the predictor had access to the answer.
 - Nest at most three levels. A container is never filled darker than its
   children; outline-only containers are the safe default.
 - Equal gaps in a row, and snap box edges to a common grid; repeated cards (an

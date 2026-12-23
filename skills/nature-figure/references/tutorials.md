@@ -5,7 +5,7 @@
 - [Tutorial 1: Grouped bar chart (multi-metric comparison)](#tutorial-1-grouped-bar-chart-multi-metric-comparison)
 - [Tutorial 2: Ablation bar chart (alpha-graduated, horizontal)](#tutorial-2-ablation-bar-chart-alpha-graduated-horizontal)
 - [Tutorial 3: Multi-panel trend with shared legend](#tutorial-3-multi-panel-trend-with-shared-legend)
-- [Tutorial 4: Heatmap with dual colormaps (positive/negative columns)](#tutorial-4-heatmap-with-dual-colormaps-positivenegative-columns)
+- [Tutorial 4: Heatmap of paired errors and signed reductions](#tutorial-4-heatmap-of-paired-errors-and-signed-reductions)
 - [Related files](#related-files)
 
 
@@ -180,74 +180,83 @@ plt.close(fig)
 
 ---
 
-## Tutorial 4: Heatmap with dual colormaps (positive/negative columns)
+## Tutorial 4: Heatmap of paired errors and signed reductions
 
-**Goal**: Score matrix where positive = Reds, negative = Blues_r. Cell text auto-contrasted.
+Which cases account for a change in mean error? In this illustrative benchmark,
+the first two columns share one scale so equal errors have the same fill.
+The third shows baseline minus candidate in percentage points (pp). A positive
+value means the candidate reduced error.
+
+Keep case D visible. The baseline achieved zero error, while the candidate
+timed out. The paired difference is undefined (—). Case B has a genuine
+zero difference. In a real analysis, take the timeout label from the run
+log. A missing value alone cannot identify the reason.
 
 ```python
-import os
-import numpy as np
+from pathlib import Path
+
 import matplotlib as mpl
 import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.patches import Rectangle
 
-plt.rcParams['font.family'] = 'sans-serif'
-plt.rcParams['font.sans-serif'] = ['Arial']
-plt.rcParams['svg.fonttype'] = 'none'
-plt.rcParams['font.size'] = 16
-plt.rcParams['axes.spines.right'] = False
-plt.rcParams['axes.spines.top'] = False
-plt.rcParams['axes.linewidth'] = 2
+# Illustrative errors in percent. Both methods had the same time limit.
+cases = ["A", "B", "C", "D"]
+baseline = np.array([9, 4, 2, 0])
+candidate = np.array([5, 4, 3, np.nan])
+status = {("D", "Candidate"): "Timeout"}
+gain = baseline - candidate
+values = np.column_stack((baseline, candidate, gain))
 
-# matrix: rows = methods, cols = metrics (alternating positive/negative directions)
-methods = ['Method A', 'Method B', 'Method C', 'Method D']
-metrics = ['Score (+)', 'Error (-)', 'F1 (+)', 'Loss (-)']
-matrix  = np.array([
-    [0.88,  0.12,  0.85,  0.20],
-    [0.81,  0.18,  0.78,  0.28],
-    [0.75,  0.25,  0.72,  0.35],
-    [0.70,  0.30,  0.68,  0.40],
-])
+# Keep vmin <= vmax. To reverse the colour order, reverse the colormap.
+error_norm = mpl.colors.Normalize(0, np.nanmax(values[:, :2], initial=0) or 1)
+limit = np.nanmax(np.abs(gain), initial=0) or 1
+gain_norm = mpl.colors.Normalize(-limit, limit)
+error_map = mpl.colors.LinearSegmentedColormap.from_list("error", ["#e8f1fa", "#214c80"])
+gain_map = mpl.colors.LinearSegmentedColormap.from_list("gain", ["#a44613", "#faf6ef", "#00695c"])
 
-fig, ax = plt.subplots(figsize=(10, 6))
-n_rows, n_cols = matrix.shape
-vmin, vmax = matrix.min(0), matrix.max(0)
+mpl.rcParams.update({
+    "font.family": "sans-serif", "font.sans-serif": ["Arial", "DejaVu Sans"],
+    "font.size": 7, "svg.fonttype": "none", "pdf.fonttype": 42,
+})
+fig, ax = plt.subplots(figsize=(89 / 25.4, 50 / 25.4))
+fig.subplots_adjust(left=0.10, right=0.98, bottom=0.04, top=0.76)
+columns = ["Baseline", "Candidate", "Reduction"]
+for (i, j), value in np.ndenumerate(values):
+    if np.isnan(value):
+        fill = mpl.colors.to_rgba("#dedfe1")
+        label = status.get((cases[i], columns[j]), "—")
+    elif j == 2:
+        fill = gain_map(gain_norm(value))
+        label = f"{value:+g}".replace("-", "−") if value != 0 else "0"
+    else:
+        fill = error_map(error_norm(value))
+        label = f"{value:g}"
+    r, g, b, _ = fill
+    ink = "white" if 0.299 * r + 0.587 * g + 0.114 * b < 0.5 else "black"
+    ax.add_patch(Rectangle((j, i), 1, 1, facecolor=fill, edgecolor="white", linewidth=1))
+    ax.text(j + 0.5, i + 0.5, label, color=ink, ha="center", va="center")
 
-for j in range(n_cols):
-    is_positive = (j % 2 == 0)
-    cmap = plt.cm.Reds if is_positive else plt.cm.Blues_r
-    cmap = cmap.copy()
-    norm = mpl.colors.Normalize(
-        vmin=0 if is_positive else vmax[j],
-        vmax=vmax[j] if is_positive else 0
-    )
-    ax.imshow(matrix[:, j:j+1], cmap=cmap, norm=norm,
-              aspect='auto', extent=[j-0.5, j+0.5, 0, n_rows], origin='lower')
+ax.set(xlim=(0, len(columns)), ylim=(len(cases), 0), frame_on=False)
+ax.set_xticks(np.arange(len(columns)) + 0.5,
+              ["Baseline\nerror (%)", "Candidate\nerror (%)", "Error reduction\n(pp)"])
+ax.set_yticks(np.arange(len(cases)) + 0.5, cases)
+ax.xaxis.tick_top()
+ax.tick_params(length=0, pad=4)
 
-for (i, j), val in np.ndenumerate(matrix):
-    is_positive = (j % 2 == 0)
-    cmap = plt.cm.Reds if is_positive else plt.cm.Blues_r
-    norm = mpl.colors.Normalize(vmin=0 if is_positive else vmax[j],
-                                 vmax=vmax[j] if is_positive else 0)
-    r, g, b, _ = cmap(norm(val))
-    lum = 0.299*r + 0.587*g + 0.114*b
-    color = 'white' if lum < 0.5 else 'black'
-    ax.text(j, i + 0.5, f'{val:.2f}', ha='center', va='center',
-            fontsize=13, color=color)
-
-ax.set_xlim(-0.5, n_cols - 0.5)
-ax.set_xticks(np.arange(n_cols))
-ax.set_xticklabels(metrics, rotation=30, ha='right', fontsize=14)
-ax.tick_params(axis='x', bottom=False, top=False, length=0)
-ax.set_yticks(np.arange(n_rows) + 0.5)
-ax.set_yticklabels(methods, fontsize=14)
-ax.set_frame_on(False)
-ax.invert_yaxis()
-
-fig.tight_layout(pad=2)
-os.makedirs('./figures', exist_ok=True)
-fig.savefig('./figures/heatmap.png', dpi=300)
+out = Path("figures")
+out.mkdir(exist_ok=True)
+fig.savefig(out / "heatmap.svg")
+fig.savefig(out / "heatmap.pdf")
+fig.savefig(out / "heatmap.png", dpi=600)
+fig.savefig(out / "heatmap.tiff", dpi=600, pil_kwargs={"compression": "tiff_lzw"})
 plt.close(fig)
 ```
+
+At column width, check that both zeros, the minus sign in C and the two
+different labels in D survive export. For a sanity check, the three available
+reductions sum to 3 pp. Dividing by the three complete pairs gives 1 pp.
+The completion counts still use all four cases.
 
 ---
 

@@ -6,6 +6,7 @@
 - [Three Core Questions](#three-core-questions)
 - [Experiment Planning](#experiment-planning)
 - [Experiment Section Decomposition](#experiment-section-decomposition)
+- [Writing from a paired comparison](#writing-from-a-paired-comparison)
 - [Figure/Table Writing Rules](#figuretable-writing-rules)
 - [Recommended Ablation Package](#recommended-ablation-package)
 - [Experimental Rigor Checklist](#experimental-rigor-checklist)
@@ -62,6 +63,56 @@ flowchart TB
     S2 --> S3["Validation Experiment 2"]
     S3 --> S4["Ablation Studies"]
 ```
+
+## Writing from a paired comparison
+
+Start with the question the reader can answer from the figure. Which cases
+account for the average improvement, and did both methods finish the same
+cases? Check the case identifiers, units and subtraction order before writing
+the first sentence.
+
+In this illustrative benchmark, both methods had the same time limit. Each
+case carries equal weight. Lower error is better.
+
+| Case | Baseline error (%) | Candidate error (%) | Error reduction (percentage points) |
+|---|---:|---:|---:|
+| A | 9 | 5 | +4 |
+| B | 4 | 4 | 0 |
+| C | 2 | 3 | −1 |
+| D | 0 | Timeout | — |
+
+**Check the denominator.** Averaging each column separately gives 3.75% for
+the baseline across four cases and 4% for the candidate across three. That
+comparison reverses the direction seen on the same cases. On A–C, the means
+are 5% and 4%. The paired reduction is one percentage point. It describes
+performance conditional on completion. Report completion across all four
+cases and retain any prespecified penalty for timeouts in the primary analysis.
+
+**Caption**
+
+Error by case under a common time limit. The two error columns share a
+colour scale. Reduction equals baseline error minus candidate error in
+percentage points (pp). A dash marks an unavailable difference after a timeout.
+
+**Results**
+
+Across the three cases both methods completed, mean error was 4% for the
+candidate and 5% for the baseline. The candidate's gain on A outweighed its
+loss on C, and the methods tied on B. The baseline also completed D, where
+the candidate timed out.
+
+Keep the arithmetic available in the source data. Use Methods to explain
+the time limit and how runs were combined. If the abstract mentions the
+reduction, carry the completion condition with it.
+
+### What the comparison supports
+
+| Proposed claim | Evidence to check | Wording when evidence is limited |
+|---|---|---|
+| Reliability across cases | Count distinct cases separately from seeds and snapshots within each run. | Report cases, repeats per case and sampled times separately. |
+| Generalization | Identify cases held out from training, tuning and method selection. | Name the evaluated cases and describe reuse during development. |
+| A component explains the gain | Remove or replace that component under matched conditions and report what else changed. | Attribute a joint change to the tested configuration. |
+| Faster execution | Compare elapsed times on the same workload and hardware. Separate training, inference and end-to-end timing. | Report a reduction in evaluations as a work count. Leave the speedup unquantified. |
 
 ## Figure/Table Writing Rules
 

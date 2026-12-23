@@ -306,18 +306,18 @@ error_kw = {
 
 ## 7) Heatmap Rules
 
+Use a shared scale for the same quantity across methods. Separate scales
+make sense for unlike metrics if the labels explain the units and direction.
+Keep the limits in ascending order. To make smaller values darker, reverse
+the colormap. For signed changes, centre a diverging scale on zero.
+See the [paired example](tutorials.md#tutorial-4-heatmap-of-paired-errors-and-signed-reductions).
+
 ```python
 import matplotlib as mpl
 
-# Diverging (positive/negative): use Red + Blue colormaps per column direction
-cmap_pos = plt.cm.Reds
-cmap_neg = plt.cm.Blues_r
-
-# Masked NaN cells show as white
-cmap.set_bad(color='white')
-
-# Normalize per column
-norm = mpl.colors.Normalize(vmin=col_min, vmax=col_max)
+# Example for percentages where smaller values are better.
+cmap = mpl.colormaps["Blues_r"].with_extremes(bad="#dedfe1")
+norm = mpl.colors.Normalize(vmin=0, vmax=100)
 
 # Remove frame
 ax.set_frame_on(False)
