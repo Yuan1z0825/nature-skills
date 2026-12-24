@@ -1,0 +1,21 @@
+name: nature-gds-figure
+description: >-
+  Inspect GDSII geometry and turn documented layer stacks into editable
+  Blender scenes, exploded views and fabrication figures.
+
+references:
+  on_demand:
+    - condition: resolving a layer map, writing a process plan, or diagnosing a failed build
+      path: references/contracts.md
+    - condition: reproducing the perforated cantilever and its release
+      path: examples/cantilever/process_plan.json
+
+quality_tools:
+  gds_figure:
+    script: scripts/gds_figure.py
+  geometry:
+    script: scripts/inspect_gds.py
+  state_validation:
+    script: scripts/validate_process.py
+  blender_export:
+    script: scripts/render.py

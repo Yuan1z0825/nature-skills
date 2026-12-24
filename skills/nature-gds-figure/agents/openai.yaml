@@ -1,0 +1,4 @@
+interface:
+  display_name: "GDSII to 3D Figures"
+  short_description: "Build editable 3D device figures from GDSII layouts"
+  default_prompt: "Use $nature-gds-figure to render the bundled cantilever before and after release, verify its 20 holes and save an editable Blender model."
