@@ -317,4 +317,4 @@ description: >-
 
 ## 8. Star 历史
 
-[![Star History Chart](assets/star-history-20261222T022731Z.svg)](https://star-history.com/#Yuan1z0825/nature-skills&Date)
+[![Star History Chart](assets/star-history-20261225T022429Z.svg)](https://star-history.com/#Yuan1z0825/nature-skills&Date)
