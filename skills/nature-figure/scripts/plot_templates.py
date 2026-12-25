@@ -25,6 +25,11 @@ if hasattr(sys.stderr, "reconfigure"):
 from pathlib import Path
 from typing import Any, Iterable
 
+if __package__:
+    from .audit_panel_alignment import require_matplotlib_panel_alignment
+else:
+    from audit_panel_alignment import require_matplotlib_panel_alignment
+
 
 DEFAULT_WIDTH_MM = 183.0
 DEFAULT_HEIGHT_MM = 120.0
@@ -59,6 +64,7 @@ def configure_style() -> None:
             "font.size": 7,
             "axes.labelsize": 7,
             "axes.titlesize": 8,
+            "axes.titlepad": 3,
             "xtick.labelsize": 6,
             "ytick.labelsize": 6,
             "legend.fontsize": 6,
@@ -88,16 +94,29 @@ def with_extension(prefix: Path, extension: str) -> Path:
     return prefix.with_name(prefix.name + extension)
 
 
+def template_figure(args: argparse.Namespace) -> Any:
+    return plt.figure(
+        figsize=(args.width_mm / MM_PER_INCH, args.height_mm / MM_PER_INCH),
+        layout="constrained",
+    )
+
+
 def save_bundle(fig: Any, output: Path) -> dict[str, str]:
     output = normalize_prefix(output)
     paths = {
         "svg": str(with_extension(output, ".svg")),
         "pdf": str(with_extension(output, ".pdf")),
         "tiff": str(with_extension(output, ".tiff")),
+        "alignment": str(with_extension(output, ".alignment.json")),
     }
-    fig.savefig(paths["svg"], bbox_inches="tight", facecolor="white")
-    fig.savefig(paths["pdf"], bbox_inches="tight", facecolor="white")
-    fig.savefig(paths["tiff"], dpi=600, bbox_inches="tight", facecolor="white")
+    report = require_matplotlib_panel_alignment(fig, json_out=paths["alignment"])
+    for item in report["findings"]:
+        print(f"{item['severity']}: {item['message']}", file=sys.stderr)
+    # Retain the audited axes positions and requested page size across formats.
+    fig.set_layout_engine("none")
+    fig.savefig(paths["svg"], facecolor="white")
+    fig.savefig(paths["pdf"], facecolor="white")
+    fig.savefig(paths["tiff"], dpi=600, facecolor="white")
     plt.close(fig)
     return paths
 
@@ -300,7 +319,8 @@ def plot_volcano(args: argparse.Namespace) -> tuple[dict[str, str], dict[str, An
     down = (pvalues < args.p_threshold) & (effects <= -args.effect_threshold)
     neutral = ~(up | down)
 
-    fig, ax = plt.subplots(figsize=(args.width_mm / MM_PER_INCH, args.height_mm / MM_PER_INCH))
+    fig = template_figure(args)
+    ax = fig.subplots()
     rasterized = len(rows) > 50000
     ax.scatter(effects[neutral], scores[neutral], s=5, color="#B3B3B3", alpha=0.45, edgecolors="none", rasterized=rasterized, label=f"Not significant ({neutral.sum()})")
     ax.scatter(effects[down], scores[down], s=7, color="#2166AC", alpha=0.72, edgecolors="none", rasterized=rasterized, label=f"Down ({down.sum()})")
@@ -308,34 +328,43 @@ def plot_volcano(args: argparse.Namespace) -> tuple[dict[str, str], dict[str, An
     ax.axhline(-math.log10(args.p_threshold), color="#666666", linestyle="--", linewidth=0.6)
     ax.axvline(-args.effect_threshold, color="#666666", linestyle="--", linewidth=0.6)
     ax.axvline(args.effect_threshold, color="#666666", linestyle="--", linewidth=0.6)
+    ax.set_xlabel(args.effect_label, fontfamily=["sans-serif", "DejaVu Sans"])
+    # Keep the subscript as Unicode so the rendered glyph does not shrink below
+    # the journal's 5 pt floor when the surrounding label is already compact.
+    ax.set_ylabel("−log₁₀(adjusted p value)", fontfamily=["sans-serif", "DejaVu Sans"])
+    if args.title:
+        ax.set_title(args.title)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.19), ncol=3)
     significant = np.flatnonzero(up | down)
     if args.top_labels > 0 and len(significant):
         selected = significant[np.argsort(pvalues[significant])[: args.top_labels]]
+        # Keep label columns inside the axes, clear of the compact title and data.
+        ax.margins(x=0.22)
+        fig.canvas.draw()
+        ymin, ymax = ax.get_ylim()
+        axes_height_pt = ax.bbox.height * 72 / fig.dpi
         for is_positive in (False, True):
             side = [index for index in selected if (effects[index] >= 0) == is_positive]
-            last_label_y = -math.inf
-            for index in sorted(side, key=lambda value: scores[value]):
-                label_y = max(float(scores[index]) + 0.12, last_label_y + 0.30)
-                last_label_y = label_y
-                direction = 1 if is_positive else -1
+            # Aim for 5 pt of text plus 3 pt of clearance and reserve a slot
+            # for each remaining label even when scores cluster near the bottom.
+            step = min(8 / axes_height_pt, 0.92 / max(1, len(side) - 1))
+            upper = 0.96
+            for rank, index in enumerate(sorted(side, key=lambda value: scores[value], reverse=True)):
+                point_y = (scores[index] - ymin) / (ymax - ymin)
+                lower = 0.04 + (len(side) - rank - 1) * step
+                label_y = max(lower, min(point_y, upper))
+                upper = label_y - step
                 ax.annotate(
                     genes[index],
                     (effects[index], scores[index]),
-                    xytext=(effects[index] + 0.07 * direction, label_y),
-                    textcoords="data",
-                    ha="left" if is_positive else "right",
-                    va="bottom",
+                    xytext=(0.99 if is_positive else 0.01, label_y),
+                    textcoords="axes fraction",
+                    ha="right" if is_positive else "left",
+                    va="center",
                     fontsize=5,
                     color="#333333",
                     arrowprops={"arrowstyle": "-", "color": "#777777", "linewidth": 0.3},
                 )
-    ax.set_xlabel(args.effect_label)
-    # Keep the subscript as Unicode so the rendered glyph does not shrink below
-    # the journal's 5 pt floor when the surrounding label is already compact.
-    ax.set_ylabel("−log₁₀(adjusted p value)")
-    if args.title:
-        ax.set_title(args.title)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.19), ncol=3)
     paths = save_bundle(fig, args.output)
 
     qa = base_qa(args, "volcano", len(rows) + len(invalid))
@@ -360,7 +389,8 @@ def plot_roc(args: argparse.Namespace) -> tuple[dict[str, str], dict[str, Any]]:
     fpr = np.asarray([row[args.fpr_col] for row in rows], dtype=float)
     order = np.argsort(fpr, kind="stable")
     sorted_input = bool(np.all(order == np.arange(len(fpr))))
-    fig, ax = plt.subplots(figsize=(args.width_mm / MM_PER_INCH, args.height_mm / MM_PER_INCH))
+    fig = template_figure(args)
+    ax = fig.subplots()
     aucs: dict[str, float] = {}
     for index, column in enumerate(tpr_columns):
         tpr = np.asarray([row[column] for row in rows], dtype=float)[order]
@@ -405,7 +435,8 @@ def plot_dotplot(args: argparse.Namespace) -> tuple[dict[str, str], dict[str, An
     ys = np.asarray([row_map[str(row[args.row_col])] for row in rows])
     cmap = LinearSegmentedColormap.from_list("nature_expression", ["#2166AC", "#F7F7F7", "#B2182B"])
 
-    fig, ax = plt.subplots(figsize=(args.width_mm / MM_PER_INCH, args.height_mm / MM_PER_INCH))
+    fig = template_figure(args)
+    ax = fig.subplots()
     scatter = ax.scatter(xs, ys, s=sizes, c=color_norm, cmap=cmap, vmin=0, vmax=1, edgecolors="#666666", linewidths=0.35)
     ax.set_xticks(
         range(len(column_order)),
@@ -447,7 +478,7 @@ def plot_marginal(args: argparse.Namespace) -> tuple[dict[str, str], dict[str, A
     groups = [str(row[args.group_col]) if args.group_col else "All observations" for row in rows]
     group_order = parse_order(args.group_order, groups, "groups")
 
-    fig = plt.figure(figsize=(args.width_mm / MM_PER_INCH, args.height_mm / MM_PER_INCH))
+    fig = template_figure(args)
     grid = fig.add_gridspec(4, 4, hspace=0.05, wspace=0.05)
     ax_joint = fig.add_subplot(grid[1:, :3])
     ax_top = fig.add_subplot(grid[0, :3], sharex=ax_joint)
@@ -508,7 +539,8 @@ def plot_paired(args: argparse.Namespace) -> tuple[dict[str, str], dict[str, Any
     values_a = np.asarray([subjects[subject][condition_order[0]][0] for subject in complete])
     values_b = np.asarray([subjects[subject][condition_order[1]][0] for subject in complete])
 
-    fig, ax = plt.subplots(figsize=(args.width_mm / MM_PER_INCH, args.height_mm / MM_PER_INCH))
+    fig = template_figure(args)
+    ax = fig.subplots()
     for value_a, value_b in zip(values_a, values_b):
         ax.plot([0, 1], [value_a, value_b], color="#B0B0B0", linewidth=0.55, alpha=0.65, zorder=1)
     boxes = ax.boxplot([values_a, values_b], positions=[0, 1], widths=0.34, patch_artist=True, showfliers=False, medianprops={"color": "#222222", "linewidth": 1.0}, whiskerprops={"linewidth": 0.7}, capprops={"linewidth": 0.7})

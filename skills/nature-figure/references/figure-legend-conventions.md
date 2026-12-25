@@ -9,6 +9,10 @@ source wording.**
 
 ## Legend structure — the fixed skeleton
 
+For manuscript figures, place the figure number and overall title in the
+caption by default. Reserve an in-figure heading for cases where it adds
+information or the venue requires it.
+
 1. **`Fig. N | ` + a bold noun-phrase overall title** that names the whole
    figure. Common openers: *Overview of …*, *Comparison of …*, *Performance of
    …*, or a finding phrase. No terminal full stop required on the title.

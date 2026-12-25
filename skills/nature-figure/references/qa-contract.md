@@ -151,12 +151,32 @@ Treat the result as a deterministic source audit, not as evidence that the analy
 
 ## Automatic multi-panel alignment gate
 
-Run the gate for every figure with at least two comparable panels, after the
+Run the gate for every figure with at least two comparable panels and for
+titled Matplotlib single panels, after the
 final layout engine has drawn fonts, legends, colorbars and constrained/tight
 layout, and before exporting submission files. Rerun it after any change that
-can affect panel geometry. A single-panel figure is `not applicable`; a
-multi-panel figure with no declared or inferable comparison groups is `NOT
-AUDITABLE`, not a pass.
+can affect panel geometry. A single panel skips alignment comparisons.
+Multi-panel figures without declared or inferable comparison groups are
+`NOT AUDITABLE`.
+
+For Python figures up to 189 mm wide (183 mm plus the width tolerance),
+the source check warns on literal `axes.titlepad` or `set_title` padding
+above 6 pt and `tight_layout(pad=...)` at 1.5 or more. The latter is in
+font-size units. Inspect the rendered distances even for computed settings.
+
+The Matplotlib manifest records optional `title_gaps_pt` per panel and
+`suptitle_gap_pt` for the figure. The baseline of a title can differ from
+the bottom of its text box. The audit flags two cases for review with `WARN`.
+
+- A left, center or right title sits more than 6 pt above the plot area
+  after allowing for an intervening top axis or legend.
+- A shared title sits more than 12 pt above the highest row content, including
+  panel headings and shared legends, or intersects a panel title.
+
+These are review thresholds. Check intentional spacing at print size and use
+a reasoned `title-gap` panel exemption where needed. Use the PDF collision
+audit for text, strokes and cropping. Older manifests and R layouts without
+title measurements retain the existing alignment checks.
 
 The default tolerance is `1.5 pt` (about `0.53 mm`) at final physical size. The
 auditor checks:
@@ -219,7 +239,7 @@ resulting JSON, so it does not redraw or replace the R figure.
 
 | Result | Required action |
 |---|---|
-| `NOT APPLICABLE`, exit `0` | Single rendered plot-area only; preserve the JSON and continue |
+| `NOT APPLICABLE`, exit `0` | Single plot area without title warnings. Preserve the JSON and continue |
 | `PASS`, exit `0` | Preserve the alignment JSON and continue to export/PDF QA |
 | `FIX BEFORE DELIVERY`, exit `1` | Correct the selected-backend layout and rerun; do not export the delivery bundle |
 | `REVIEW REQUIRED` | Resolve WARN or document it; `--strict` makes WARN blocking |
@@ -374,9 +394,10 @@ with the other language.
 import matplotlib as mpl
 mpl.rcParams["svg.fonttype"] = "none"
 mpl.rcParams["pdf.fonttype"] = 42
-fig.savefig("figure.svg", bbox_inches="tight")
-fig.savefig("figure.pdf", bbox_inches="tight")
-fig.savefig("figure.tiff", dpi=600, bbox_inches="tight")
+# Keep the specified physical size for journal figures.
+fig.savefig("figure.svg")
+fig.savefig("figure.pdf")
+fig.savefig("figure.tiff", dpi=600)
 ```
 
 ### R

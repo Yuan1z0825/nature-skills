@@ -33,6 +33,8 @@ from typing import Any
 SCHEMA_VERSION = 1
 DEFAULT_TOLERANCE_PT = 1.5
 DEFAULT_GUTTER_TOLERANCE_PT = 1.5
+MAX_TITLE_GAP_PT = 6.0
+MAX_SUPTITLE_GAP_PT = 12.0
 
 
 class PanelAlignmentError(RuntimeError):
@@ -169,6 +171,14 @@ def _validated_layout(manifest: Mapping[str, Any]) -> tuple[dict[str, Any] | Non
         errors.append("figure width_pt and height_pt must be positive finite numbers")
         width_pt = height_pt = 0.0
 
+    measured_figure = {"width_pt": width_pt, "height_pt": height_pt}
+    if "suptitle_gap_pt" in figure:
+        gap = figure["suptitle_gap_pt"]
+        if isinstance(gap, (int, float)) and math.isfinite(gap):
+            measured_figure["suptitle_gap_pt"] = gap
+        else:
+            errors.append("suptitle_gap_pt must be a finite number")
+
     raw_panels = manifest.get("panels")
     panels: list[dict[str, Any]] = []
     if not isinstance(raw_panels, Sequence) or isinstance(raw_panels, (str, bytes)):
@@ -192,6 +202,12 @@ def _validated_layout(manifest: Mapping[str, Any]) -> tuple[dict[str, Any] | Non
         panel = dict(raw_panel)
         panel["id"] = panel_id
         panel["bbox_pt"] = list(bbox)
+        gaps = panel.get("title_gaps_pt", {})
+        if not isinstance(gaps, Mapping) or not all(
+            loc in {"left", "center", "right"} and isinstance(gap, (int, float)) and math.isfinite(gap)
+            for loc, gap in gaps.items()
+        ):
+            errors.append(f"panel {panel_id} has invalid title_gaps_pt")
         anchor = raw_panel.get("panel_label_anchor_pt")
         if anchor is not None:
             try:
@@ -252,6 +268,7 @@ def _validated_layout(manifest: Mapping[str, Any]) -> tuple[dict[str, Any] | Non
             "horizontal-gutter",
             "vertical-gutter",
             "panel-label",
+            "title-gap",
             "all",
         }
         check_names = [str(check) for check in checks]
@@ -268,7 +285,7 @@ def _validated_layout(manifest: Mapping[str, Any]) -> tuple[dict[str, Any] | Non
     return {
         "schema_version": SCHEMA_VERSION,
         "backend": str(manifest.get("backend") or "unknown"),
-        "figure": {"width_pt": width_pt, "height_pt": height_pt},
+        "figure": measured_figure,
         "panels": panels,
         "row_groups": row_groups,
         "column_groups": column_groups,
@@ -314,6 +331,33 @@ def _finding(
     }
 
 
+def _title_findings(layout: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Only apply the journal spacing budget to column-sized artwork."""
+    figure = layout["figure"]
+    if figure["width_pt"] * 25.4 / 72 > 189:
+        return []
+    findings = []
+    for panel in layout["panels"]:
+        if _is_exempt(layout, panel["id"], "title-gap"):
+            continue
+        for loc, gap in panel.get("title_gaps_pt", {}).items():
+            if gap > MAX_TITLE_GAP_PT:
+                findings.append({
+                    "severity": "WARN", "kind": "title-gap", "group": loc,
+                    "panels": [panel["id"]], "gap_pt": gap,
+                    "message": f"Excess space below {loc} title ({gap:.2f} pt, limit {MAX_TITLE_GAP_PT:g} pt)",
+                })
+    gap = figure.get("suptitle_gap_pt")
+    if gap is not None and (gap > MAX_SUPTITLE_GAP_PT or gap < 0):
+        findings.append({
+            "severity": "WARN", "kind": "suptitle-gap", "group": "figure",
+            "panels": [p["id"] for p in layout["panels"]], "gap_pt": gap,
+            "message": (f"Excess space below suptitle ({gap:.2f} pt, limit {MAX_SUPTITLE_GAP_PT:g} pt)"
+                        if gap > 0 else f"Suptitle overlaps a panel title by {-gap:.2f} pt"),
+        })
+    return findings
+
+
 def audit_layout_manifest(
     manifest: Mapping[str, Any],
     *,
@@ -335,7 +379,8 @@ def audit_layout_manifest(
             "findings": [],
         }
 
-    if len(layout["panels"]) == 1:
+    findings = _title_findings(layout)
+    if len(layout["panels"]) == 1 and not findings:
         return {
             "schema_version": SCHEMA_VERSION,
             "applicable": False,
@@ -353,7 +398,6 @@ def audit_layout_manifest(
         }
 
     panel_map = {panel["id"]: panel for panel in layout["panels"]}
-    findings: list[dict[str, Any]] = []
     comparisons = 0
 
     for orientation, group_key, check_name in (
@@ -581,7 +625,7 @@ def audit_layout_manifest(
             )
     fail_count = sum(finding["severity"] == "FAIL" for finding in findings)
     warn_count = sum(finding["severity"] == "WARN" for finding in findings)
-    auditable = comparisons > 0
+    auditable = comparisons > 0 or len(layout["panels"]) == 1
     verdict = "FIX BEFORE DELIVERY" if fail_count else "REVIEW REQUIRED" if warn_count else "PASS"
     if not auditable:
         verdict = "NOT AUDITABLE"
@@ -712,6 +756,50 @@ def _matplotlib_panel_label_anchor(ax: Any) -> tuple[str, list[float]] | None:
     return None
 
 
+def _measure_title_gaps(fig: Any, axes: Sequence[Any], manifest: dict[str, Any]) -> None:
+    """Measure visible text after drawing. Store optional point distances for CLI replay."""
+    pt = 72 / fig.dpi
+    title_boxes = []
+    for ax, panel in zip(axes, manifest["panels"]):
+        gaps = {}
+        for loc, attr in (("left", "_left_title"), ("center", "title"), ("right", "_right_title")):
+            title = getattr(ax, attr, None)
+            if title is None or not title.get_visible() or not title.get_text().strip():
+                continue
+            box = title.get_window_extent()
+            title_boxes.append(box)
+            top = ax.get_window_extent().y1
+            # A top axis or legend may occupy the apparent padding.
+            for artist in (ax.xaxis, ax.get_legend(), *ax.child_axes):
+                if artist is None or not artist.get_visible():
+                    continue
+                bounds = artist.get_tightbbox()
+                if bounds is not None and bounds.y1 <= box.y0 and bounds.x0 < box.x1 and bounds.x1 > box.x0:
+                    top = max(top, bounds.y1)
+            gaps[loc] = float((box.y0 - top) * pt)
+        if gaps:
+            panel["title_gaps_pt"] = gaps
+
+    suptitle = getattr(fig, "_suptitle", None)
+    if suptitle is None or not suptitle.get_visible() or not suptitle.get_text().strip():
+        return
+    box = suptitle.get_window_extent()
+    # Include panel headings, labels, colorbars, and shared legends above the first row.
+    tops = []
+    for artist in [*fig.axes, *fig.legends, *fig.texts]:
+        if artist is suptitle or not artist.get_visible():
+            continue
+        bounds = artist.get_tightbbox()
+        if bounds is not None and bounds.height > 0:
+            tops.append(bounds.y1)
+    if tops:
+        gap = max(0, box.y0 - max(tops))
+        for title in title_boxes:
+            if box.overlaps(title):
+                gap = min(gap, max(box.y0, title.y0) - min(box.y1, title.y1))
+        manifest["figure"]["suptitle_gap_pt"] = float(gap * pt)
+
+
 def matplotlib_layout_manifest(
     fig: Any,
     *,
@@ -811,6 +899,7 @@ def matplotlib_layout_manifest(
         manifest["row_groups"] = list(row_groups)
     if column_groups is not None:
         manifest["column_groups"] = list(column_groups)
+    _measure_title_gaps(fig, selected, manifest)
     return manifest
 
 

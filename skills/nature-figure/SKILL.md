@@ -79,8 +79,10 @@ Apply the loaded material in this order:
 
 For every figure containing two or more comparable panels, measure the **final
 rendered plot-area rectangles** before export and preserve the alignment JSON.
-Python figures must call `require_matplotlib_panel_alignment()` from
-`scripts/audit_panel_alignment.py` after the final layout draw. R/patchwork
+Python figures, including titled single panels, must call
+`require_matplotlib_panel_alignment()` from `scripts/audit_panel_alignment.py`
+after the final layout draw. Check both panel and shared title gaps at the
+intended print size. R/patchwork
 figures must source `scripts/panel_alignment.R`, write the patchwork layout
 manifest at the final export dimensions, and run the same backend-neutral JSON
 auditor. Use a default physical tolerance of `1.5 pt` for shared edges, widths,

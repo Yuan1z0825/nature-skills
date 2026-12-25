@@ -149,7 +149,7 @@ exports. Never use `.png` alone when the figure contains text that may need adju
 ## apply_publication_style()
 
 ```python
-def apply_publication_style(font_size=16, axes_linewidth=2.5, use_tex=False):
+def apply_publication_style(font_size=7, axes_linewidth=0.8, use_tex=False):
     """Apply Nature-style rcParams. Call once before creating any figures."""
     # ── MANDATORY: editable SVG text ──────────────────────────────────────────
     plt.rcParams['font.family'] = 'sans-serif'
@@ -157,6 +157,8 @@ def apply_publication_style(font_size=16, axes_linewidth=2.5, use_tex=False):
     plt.rcParams['svg.fonttype'] = 'none'
     # ── Layout & style ────────────────────────────────────────────────────────
     plt.rcParams['font.size'] = font_size
+    plt.rcParams['axes.titlesize'] = font_size + 1
+    plt.rcParams['axes.titlepad'] = 3
     plt.rcParams['axes.spines.right'] = False
     plt.rcParams['axes.spines.top'] = False
     plt.rcParams['axes.linewidth'] = axes_linewidth
@@ -426,7 +428,7 @@ python skills/nature-figure/scripts/audit_figure_collisions.py figure.pdf \
 
 ## require_matplotlib_panel_alignment(fig, ...)
 
-For every multi-panel figure, measure the final Matplotlib axes positions after
+For every multi-panel figure and any titled single panel, measure the final Matplotlib axes positions after
 the last `tight_layout`, constrained-layout draw, legend, colorbar or manual
 position change and before saving. Copy `scripts/audit_panel_alignment.py`
 beside the plotting source or add the skill's scripts directory to
@@ -491,9 +493,11 @@ require_matplotlib_panel_alignment(
 Every exemption needs panel ids, exact checks and a reason. Prefer omitting a
 hero panel, inset, legend-only axis or colorbar from unrelated comparison groups
 over globally increasing the `1.5 pt` tolerance. Exit-equivalent failures raise
-`PanelAlignmentError`; do not catch and ignore it in a delivery script. A
-single-panel figure is outside this gate, while a multi-panel figure without
-valid comparable groups is `NOT AUDITABLE`, not a pass.
+`PanelAlignmentError`. Resolve the reported findings before delivery.
+Single panels skip alignment comparisons but still receive title spacing
+checks. See [the QA contract](qa-contract.md#automatic-multi-panel-alignment-gate)
+for measured gaps and thresholds. A multi-panel figure without valid
+comparable groups is `NOT AUDITABLE`.
 
 The optional SVG contains measured rectangles only and is QA-only. Preserve
 the JSON with the figure bundle, then run PDF glyph and collision QA on the
@@ -505,19 +509,19 @@ exported figure.
 
 ```python
 def finalize_figure(fig, out_path, formats=None, dpi=300,
-                    pad=2, bbox_inches=None, close=True,
-                    alignment_options=None):
+                    pad=None, bbox_inches=None, close=True,
+                    alignment_options=None, layout="constrained"):
     """
-    Apply tight_layout and save figure. For multi-panel figures, run
-    require_matplotlib_panel_alignment() after this layout operation and before
-    the save loop; do not close the figure before alignment QA.
+    Resolve layout, check title spacing and panel alignment, then save.
+    Prefer selecting the layout at figure creation, especially with colorbars.
 
     Parameters
     ----------
     out_path : str   — path without extension, or with extension
     formats  : list  — e.g. ['png', 'pdf']. If None, uses extension of out_path.
     dpi      : int   — 300 standard, 600 for dense bar panels
-    pad      : float — tight_layout pad (2 default, 1 for compact multi-panel)
+    pad      : optional tight_layout padding for legacy figures without a layout engine
+    layout   : fallback for figures without a layout engine, None for manual grids
     alignment_options : dict | None — explicit groups/exemptions for unusual layouts
     """
     import os
@@ -527,7 +531,12 @@ def finalize_figure(fig, out_path, formats=None, dpi=300,
         formats = [base.suffix.lstrip('.') or 'png']
         base = base.with_suffix('')
     os.makedirs(base.parent, exist_ok=True)
-    fig.tight_layout(pad=pad)
+    if pad is not None:
+        if fig.get_layout_engine() is not None:
+            raise ValueError("Choose either a layout engine or explicit tight_layout padding")
+        fig.tight_layout(pad=pad)
+    elif layout is not None and fig.get_layout_engine() is None:
+        fig.set_layout_engine(layout)
     options = {} if alignment_options is None else dict(alignment_options)
     require_matplotlib_panel_alignment(
         fig,
