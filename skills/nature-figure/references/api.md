@@ -431,12 +431,14 @@ python skills/nature-figure/scripts/audit_figure_collisions.py figure.pdf \
 For every multi-panel figure and any titled single panel, measure the final Matplotlib axes positions after
 the last `tight_layout`, constrained-layout draw, legend, colorbar or manual
 position change and before saving. Copy `scripts/audit_panel_alignment.py`
-beside the plotting source or add the skill's scripts directory to
+and `scripts/figure_safety.py` beside the plotting source or add the skill's scripts directory to
 `PYTHONPATH`, then use the blocking helper:
 
 ```python
 from audit_panel_alignment import require_matplotlib_panel_alignment
+from figure_safety import apply_journal_suptitle_spacing
 
+apply_journal_suptitle_spacing(fig)
 alignment = require_matplotlib_panel_alignment(
     fig,
     json_out="figures/figure.alignment.json",
@@ -514,6 +516,7 @@ def finalize_figure(fig, out_path, formats=None, dpi=300,
     """
     Resolve layout, check title spacing and panel alignment, then save.
     Prefer selecting the layout at figure creation, especially with colorbars.
+    Automatic shared titles target an 8 pt gap with default constrained layout.
 
     Parameters
     ----------
@@ -526,6 +529,7 @@ def finalize_figure(fig, out_path, formats=None, dpi=300,
     """
     import os
     from pathlib import Path
+    from figure_safety import apply_journal_suptitle_spacing
     base = Path(out_path)
     if formats is None:
         formats = [base.suffix.lstrip('.') or 'png']
@@ -537,6 +541,7 @@ def finalize_figure(fig, out_path, formats=None, dpi=300,
         fig.tight_layout(pad=pad)
     elif layout is not None and fig.get_layout_engine() is None:
         fig.set_layout_engine(layout)
+    apply_journal_suptitle_spacing(fig)
     options = {} if alignment_options is None else dict(alignment_options)
     require_matplotlib_panel_alignment(
         fig,

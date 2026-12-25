@@ -23,6 +23,7 @@ with patch.object(sys, "path", [str(SKILL / "scripts"), *sys.path]):
     import audit_panel_alignment as audit
     import validate_figure as validate
     import plot_templates as templates
+    from figure_safety import apply_journal_suptitle_spacing
     import audit_figure_collisions as collisions
 
 
@@ -45,9 +46,33 @@ class TitleSpacingTests(unittest.TestCase):
                 fig.suptitle("Overall title")
                 for ax in fig.subplots(3 if n == 3 else 1, n, squeeze=False).flat:
                     ax.set_title("A two-line\npanel title")
+                apply_journal_suptitle_spacing(fig)
                 report = audit.require_matplotlib_panel_alignment(fig, strict=True)
                 self.assertFalse(report["findings"])
-                self.assertAlmostEqual(report["layout"]["figure"]["suptitle_gap_pt"], 6, delta=0.5)
+                self.assertAlmostEqual(report["layout"]["figure"]["suptitle_gap_pt"], 8, delta=0.1)
+
+    def test_shared_title_spacing_preserves_other_layouts(self):
+        for case in ("untitled", "hidden", "manual", "custom", "slide"):
+            with self.subTest(case=case):
+                fig = self.figure(width=710 if case == "slide" else 89, layout="constrained")
+                fig.subplots().set_title("Panel")
+                if case != "untitled":
+                    fig.suptitle("Heading", visible=case != "hidden", y=0.95 if case == "manual" else None)
+                engine = fig.get_layout_engine()
+                if case == "custom":
+                    engine.set(h_pad=5 / 72)
+                original = engine.get()
+                apply_journal_suptitle_spacing(fig)
+                self.assertEqual(engine.get(), original)
+
+    def test_export_measures_shared_title_after_spacing(self):
+        fig = self.figure(layout="constrained")
+        fig.subplots().set_title("Panel")
+        fig.suptitle("Heading")
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = templates.save_bundle(fig, Path(tmp) / "titled")
+            report = json.loads(Path(paths["alignment"]).read_text(encoding="utf-8"))
+            self.assertAlmostEqual(report["layout"]["figure"]["suptitle_gap_pt"], 8, delta=0.1)
 
     def test_single_panel_titles_are_measured_in_points(self):
         for dpi, loc in [(100, "left"), (300, "center"), (144, "right")]:

@@ -45,6 +45,10 @@ try:
     import matplotlib.pyplot as plt
     from matplotlib.colors import LinearSegmentedColormap
     from matplotlib.lines import Line2D
+    if __package__:
+        from .figure_safety import apply_journal_suptitle_spacing
+    else:
+        from figure_safety import apply_journal_suptitle_spacing
 except ImportError as exc:  # Keep --help usable in a minimal environment.
     DEPENDENCY_ERROR = exc
 
@@ -109,6 +113,7 @@ def save_bundle(fig: Any, output: Path) -> dict[str, str]:
         "tiff": str(with_extension(output, ".tiff")),
         "alignment": str(with_extension(output, ".alignment.json")),
     }
+    apply_journal_suptitle_spacing(fig)
     report = require_matplotlib_panel_alignment(fig, json_out=paths["alignment"])
     for item in report["findings"]:
         print(f"{item['severity']}: {item['message']}", file=sys.stderr)

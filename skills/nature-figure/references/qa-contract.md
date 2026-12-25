@@ -165,7 +165,8 @@ above 6 pt and `tight_layout(pad=...)` at 1.5 or more. The latter is in
 font-size units. Inspect the rendered distances even for computed settings.
 
 The Matplotlib manifest records optional `title_gaps_pt` per panel and
-`suptitle_gap_pt` for the figure. The baseline of a title can differ from
+`suptitle_gap_pt` for the figure. The export helpers target 8 pt below
+an automatic shared title with default constrained layout. The baseline of a title can differ from
 the bottom of its text box. The audit flags two cases for review with `WARN`.
 
 - A left, center or right title sits more than 6 pt above the plot area

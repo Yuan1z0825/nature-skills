@@ -170,9 +170,12 @@ colors = [(color[0], color[1], color[2], a) for a in alphas]
 
 At 89 or 183 mm, start with 7 pt text, 8 pt panel titles and
 `axes.titlepad = 3` pt. Keep the numbered title in the caption. If a shared
-heading is needed, use `layout="constrained"` and leave about 6–10 pt between
+heading is needed, use `layout="constrained"` and target 8 pt between
 its bottom and the top of the first row, including panel titles and legends.
-Measure after drawing. A fixed `tight_layout` pad scales with font size and
+The export helper sets 4 pt of vertical padding on each side of this gap.
+This also affects vertical margins and row gutters in that figure. Check
+the rendered clearance, especially around colorbars and fixed-aspect axes.
+A fixed `tight_layout` pad scales with font size and
 can leave a large gap on a short figure or crowd the heading on a tall grid.
 Outer cropping cannot remove an interior gap.
 
@@ -366,8 +369,10 @@ Illustrator or Inkscape. Always save SVG first.
 ```python
 import os
 from audit_panel_alignment import require_matplotlib_panel_alignment
+from figure_safety import apply_journal_suptitle_spacing
 os.makedirs('./figures/', exist_ok=True)
 # Create the figure with layout="constrained" and check the final layout.
+apply_journal_suptitle_spacing(fig)
 require_matplotlib_panel_alignment(fig, strict=True)
 
 # ── PRIMARY ── editable vector, text as <text> nodes ─────────────────────────

@@ -7,15 +7,16 @@
 For 89 or 183 mm figures, start with `plt.subplots(..., layout="constrained")`.
 Keep the figure number and overall title in the manuscript caption by default.
 When a shared heading is useful, call `fig.suptitle(...)` before the final draw
-and aim for 6–10 pt of clear space above the first row. Avoid following
+and target 8 pt of clear space above the first row. Avoid following
 constrained layout with `tight_layout()`, which switches layout engines.
 
 ```python
 import matplotlib as mpl
 import matplotlib.pyplot as plt
-# Copy audit_panel_alignment.py beside the plotting source or add the skill's
-# scripts directory to PYTHONPATH before importing it.
+# Copy both helpers beside the plotting source or add the skill's scripts
+# directory to PYTHONPATH.
 from audit_panel_alignment import require_matplotlib_panel_alignment
+from figure_safety import apply_journal_suptitle_spacing
 
 mpl.rcParams.update({
     "font.family": "sans-serif",
@@ -32,6 +33,7 @@ mpl.rcParams.update({
 })
 
 def save_pub_py(fig, filename, dpi=600):
+    apply_journal_suptitle_spacing(fig)
     # Check title spacing even for one panel. Also check alignment for grids.
     require_matplotlib_panel_alignment(
         fig,
