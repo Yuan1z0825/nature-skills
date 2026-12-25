@@ -67,7 +67,7 @@ theme_nature_contract <- function(base_size = 6.5, base_family = "Arial") {
       legend.title = element_text(size = base_size - 0.3),
       legend.text = element_text(size = base_size - 0.7),
       strip.text = element_text(size = base_size - 0.3, face = "bold"),
-      plot.title = element_text(size = base_size + 0.5, face = "bold"),
+      plot.title = element_text(size = base_size + 0.5, face = "bold", margin = margin(b = 2, unit = "pt")),
       panel.grid = element_blank()
     )
 }

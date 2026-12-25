@@ -13,6 +13,11 @@ End-to-end walkthroughs for the most common publication figure types.
 All examples use helpers from [api.md](api.md) and patterns from [common-patterns.md](common-patterns.md).
 For the retained third-party demo map, copyright boundary, and original reimplementation guidance, open [demos.md](demos.md).
 
+Tutorials 1–3 use display-sized canvases. At 89 or 183 mm use 7 pt text,
+8 pt panel titles, `axes.titlepad = 3` and `layout="constrained"`. The
+`pad=24` and `pad=36` title offsets in historical `figures4papers` examples
+are for large artwork. Keep the numbered heading in the manuscript caption.
+
 ---
 
 ## Tutorial 1: Grouped bar chart (multi-metric comparison)
@@ -24,7 +29,6 @@ When methods belong to related families, use one coherent baseline family plus o
 import os
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib import gridspec
 
 # --- Style ---
 plt.rcParams['font.family'] = 'sans-serif'
@@ -47,8 +51,8 @@ mean = {
 std  = {k: v * 0.03 for k, v in mean.items()}  # placeholder
 
 # --- Figure ---
-fig = plt.figure(figsize=(28, 6))
-gs = gridspec.GridSpec(1, len(metrics) + 1)  # +1 for legend panel
+fig = plt.figure(figsize=(28, 6), layout="constrained")
+gs = fig.add_gridspec(1, len(metrics) + 1)  # +1 for legend panel
 
 handles, labels = None, None
 for col, metric in enumerate(metrics):
@@ -75,7 +79,6 @@ ax_leg = fig.add_subplot(gs[-1])
 ax_leg.legend(handles, labels, fontsize=28, loc='center', frameon=False)
 ax_leg.set_axis_off()
 
-fig.tight_layout(pad=2)
 os.makedirs('./figures', exist_ok=True)
 fig.savefig('./figures/comparison.png', dpi=300)
 fig.savefig('./figures/comparison.pdf', dpi=300)
@@ -110,7 +113,7 @@ blue_rgb = (0.215686, 0.458824, 0.729412)   # #3775BA
 alphas = np.linspace(0.2, 1.0, n)
 colors = [(blue_rgb[0], blue_rgb[1], blue_rgb[2], a) for a in alphas]
 
-fig, ax = plt.subplots(figsize=(12, 6))
+fig, ax = plt.subplots(figsize=(12, 6), layout="constrained")
 ax.barh(range(n), values, xerr=stds,
         color=colors, ecolor='k', capsize=5)
 ax.set_yticks(range(n))
@@ -118,7 +121,6 @@ ax.set_yticklabels(configs)
 ax.set_xlim([values.min() - 0.05, values.max() + 0.03])
 ax.set_xlabel('Score', fontsize=32)
 
-fig.tight_layout(pad=2)
 os.makedirs('./figures', exist_ok=True)
 fig.savefig('./figures/ablation.png', dpi=300)
 plt.close(fig)
@@ -147,7 +149,7 @@ methods = ['Baseline', 'CSFM-Tiny', 'CSFM-Base', 'CSFM-Large']
 colors  = ['#7884B4', '#E4E4F0', '#E4CCD8', '#F0C0CC']
 x = np.arange(0, 100, 5)
 
-fig, axes = plt.subplots(1, 3, figsize=(18, 5))
+fig, axes = plt.subplots(1, 3, figsize=(18, 5), layout="constrained")
 
 for panel_idx, (ax, panel_name) in enumerate(zip(axes[:2], ['Training', 'Validation'])):
     for method, color in zip(methods, colors):
@@ -171,7 +173,6 @@ for panel_idx, (ax, panel_name) in enumerate(zip(axes[:2], ['Training', 'Validat
 axes[2].legend(handles, labels, fontsize=14, loc='center', frameon=False)
 axes[2].set_axis_off()
 
-fig.tight_layout(pad=2)
 os.makedirs('./figures', exist_ok=True)
 fig.savefig('./figures/trends.png', dpi=300)
 fig.savefig('./figures/trends.pdf', dpi=300)

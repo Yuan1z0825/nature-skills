@@ -27,7 +27,8 @@ Reusable layout and encoding patterns used across publication-grade scripts.
 
 ## Pattern 1: Ultra-wide multi-metric bar panel
 
-For 3–4 metrics compared across many methods, use a wide canvas so bars and labels don't crowd.
+This 28–45 inch example is for large displays. For a journal column, start
+with `layout="constrained"` at 89 or 183 mm and use 3 pt title padding.
 
 ```python
 fig = plt.figure(figsize=(45, 12))   # or (28, 6) for fewer metrics
@@ -44,7 +45,7 @@ ax_leg = fig.add_subplot(gs[-1])
 ax_leg.legend(handles, labels, fontsize=38, loc='center', frameon=False)
 ax_leg.set_axis_off()
 
-fig.tight_layout(pad=2)
+fig.tight_layout(pad=2)  # large display only
 ```
 
 **Rule**: Width often 3–4× height. Allows left-to-right narrative scanning.

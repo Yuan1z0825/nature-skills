@@ -17,7 +17,7 @@ theme_set(
       legend.title = element_text(size = 6.2),
       legend.text = element_text(size = 5.8),
       strip.text = element_text(size = 6.2, face = "bold"),
-      plot.title = element_text(size = 7, face = "bold"),
+      plot.title = element_text(size = 7, face = "bold", margin = margin(b = 2, unit = "pt")),
       panel.grid = element_blank()
     )
 )

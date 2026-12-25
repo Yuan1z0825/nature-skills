@@ -4,12 +4,19 @@
 
 ## Python quick-start
 
+For 89 or 183 mm figures, start with `plt.subplots(..., layout="constrained")`.
+Keep the figure number and overall title in the manuscript caption by default.
+When a shared heading is useful, call `fig.suptitle(...)` before the final draw
+and target 8 pt of clear space above the first row. Avoid following
+constrained layout with `tight_layout()`, which switches layout engines.
+
 ```python
 import matplotlib as mpl
 import matplotlib.pyplot as plt
-# Copy audit_panel_alignment.py beside the plotting source or add the skill's
-# scripts directory to PYTHONPATH before importing it.
+# Copy both helpers beside the plotting source or add the skill's scripts
+# directory to PYTHONPATH.
 from audit_panel_alignment import require_matplotlib_panel_alignment
+from figure_safety import apply_journal_suptitle_spacing
 
 mpl.rcParams.update({
     "font.family": "sans-serif",
@@ -17,6 +24,8 @@ mpl.rcParams.update({
     "svg.fonttype": "none",     # editable text in SVG
     "pdf.fonttype": 42,         # editable TrueType text in PDF
     "font.size": 7,             # use 15-24 only for large slide-sized panels
+    "axes.titlesize": 8,
+    "axes.titlepad": 3,         # absolute points
     "axes.spines.right": False,
     "axes.spines.top": False,
     "axes.linewidth": 0.8,
@@ -24,8 +33,8 @@ mpl.rcParams.update({
 })
 
 def save_pub_py(fig, filename, dpi=600):
-    # Run after every layout-affecting change, before export. Single-panel
-    # figures record NOT APPLICABLE; unresolved multi-panel geometry blocks.
+    apply_journal_suptitle_spacing(fig)
+    # Check title spacing even for one panel. Also check alignment for grids.
     require_matplotlib_panel_alignment(
         fig,
         json_out=f"{filename}.alignment.json",
@@ -34,9 +43,10 @@ def save_pub_py(fig, filename, dpi=600):
         gutter_tolerance_pt=1.5,
         strict=True,
     )
-    fig.savefig(f"{filename}.svg", bbox_inches="tight")
-    fig.savefig(f"{filename}.pdf", bbox_inches="tight")
-    fig.savefig(f"{filename}.tiff", dpi=dpi, bbox_inches="tight")
+    # Retain the requested physical dimensions.
+    fig.savefig(f"{filename}.svg")
+    fig.savefig(f"{filename}.pdf")
+    fig.savefig(f"{filename}.tiff", dpi=dpi)
 ```
 
 Use `text.usetex = True` only when LaTeX is installed and math-rich labels are required.

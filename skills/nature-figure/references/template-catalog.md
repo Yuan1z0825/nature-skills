@@ -4,6 +4,11 @@ Use this catalog after the backend is resolved to Python and after `asset-adapta
 
 Run `python scripts/plot_templates.py <subcommand> --help` for the complete interface.
 
+Use `--title` for an optional panel heading. The templates use constrained
+layout and retain the requested canvas size on export. Each run saves an
+`.alignment.json` report beside the figure. Review title warnings even on
+single panels, and run the PDF text and collision checks before delivery.
+
 | Subcommand | Required CSV shape | Main safeguards |
 |---|---|---|
 | `volcano` | gene, effect-size, adjusted-p columns | positive p-value check, explicit thresholds, all points retained, large-data rasterization |
