@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "source": {
+    "gds_sha256": "d421b9604b366c88e5c838c669d5e2e9944e29cdd4545944bfc51aa90349ac5d",
+    "cell": "MEMS_CANTILEVER"
+  },
+  "parts": [
+    {
+      "id": "substrate",
+      "material": "Si",
+      "source": {
+        "kind": "gds",
+        "layer_key": "1/0"
+      },
+      "physical_thickness_um": null,
+      "display_thickness_um": 14,
+      "display_z_um": -14,
+      "status": "schematic",
+      "evidence": "Synthetic retained regions and illustrative heights in czechiuu/gds-process-3d at bb094d7, examples/cantilever/prepare.py."
+    },
+    {
+      "id": "anchor",
+      "material": "permanent support",
+      "source": {
+        "kind": "gds",
+        "layer_key": "2/0"
+      },
+      "physical_thickness_um": null,
+      "display_thickness_um": 17,
+      "display_z_um": 0,
+      "status": "schematic",
+      "evidence": "Synthetic retained regions and illustrative heights in czechiuu/gds-process-3d at bb094d7, examples/cantilever/prepare.py."
+    },
+    {
+      "id": "spacer",
+      "material": "sacrificial film",
+      "source": {
+        "kind": "gds",
+        "layer_key": "3/0"
+      },
+      "physical_thickness_um": null,
+      "display_thickness_um": 17,
+      "display_z_um": 0,
+      "status": "schematic",
+      "evidence": "Synthetic retained regions and illustrative heights in czechiuu/gds-process-3d at bb094d7, examples/cantilever/prepare.py."
+    },
+    {
+      "id": "beam",
+      "material": "structural film",
+      "source": {
+        "kind": "gds",
+        "layer_key": "4/0"
+      },
+      "physical_thickness_um": null,
+      "display_thickness_um": 6,
+      "display_z_um": 17,
+      "status": "schematic",
+      "evidence": "Synthetic retained regions and illustrative heights in czechiuu/gds-process-3d at bb094d7, examples/cantilever/prepare.py."
+    },
+    {
+      "id": "trace",
+      "material": "Au",
+      "source": {
+        "kind": "gds",
+        "layer_key": "5/0"
+      },
+      "physical_thickness_um": null,
+      "display_thickness_um": 2,
+      "display_z_um": 23,
+      "status": "schematic",
+      "evidence": "Synthetic retained regions and illustrative heights in czechiuu/gds-process-3d at bb094d7, examples/cantilever/prepare.py."
+    }
+  ],
+  "initial_present": [
+    "substrate"
+  ],
+  "steps": [
+    {
+      "id": "01",
+      "title": "Anchor and spacer",
+      "phase": "fabrication",
+      "add": [
+        "anchor",
+        "spacer"
+      ],
+      "remove": [],
+      "status": "schematic",
+      "evidence": "Illustrative sequence in czechiuu/gds-process-3d at bb094d7, examples/cantilever/prepare.py. Flat, zero-deflection depiction."
+    },
+    {
+      "id": "02",
+      "title": "Form perforated beam",
+      "phase": "fabrication",
+      "add": [
+        "beam"
+      ],
+      "remove": [],
+      "status": "schematic",
+      "evidence": "Illustrative sequence in czechiuu/gds-process-3d at bb094d7, examples/cantilever/prepare.py. Flat, zero-deflection depiction."
+    },
+    {
+      "id": "03",
+      "title": "Pattern Au trace",
+      "phase": "fabrication",
+      "add": [
+        "trace"
+      ],
+      "remove": [],
+      "status": "schematic",
+      "evidence": "Illustrative sequence in czechiuu/gds-process-3d at bb094d7, examples/cantilever/prepare.py. Flat, zero-deflection depiction."
+    },
+    {
+      "id": "04",
+      "title": "Remove spacer",
+      "phase": "release",
+      "add": [],
+      "remove": [
+        "spacer"
+      ],
+      "status": "schematic",
+      "evidence": "Illustrative sequence in czechiuu/gds-process-3d at bb094d7, examples/cantilever/prepare.py. Flat, zero-deflection depiction."
+    }
+  ]
+}
