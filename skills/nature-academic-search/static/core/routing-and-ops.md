@@ -28,6 +28,7 @@ Quick guide:
 | SpecStream Extract (publisher pages, PDF, Word and Excel text) | `SPECSTREAM_API_KEY` | [specstream.ai](https://specstream.ai/extract-api?utm_source=nature-skills&utm_medium=integration) | $10 of credit at sign-up, no card |
 | WebRouter (publisher pages, PDF text, web search) | none | [github.com/Nimbleway/webrouter](https://github.com/Nimbleway/webrouter) | No key or account; uses free keyless readers and search |
 | SearchApi (Google Scholar results as JSON) | `SEARCHAPI_API_KEY` | [searchapi.io](https://www.searchapi.io/docs/google-scholar) | 100 free requests at sign-up, no card |
+| Context.dev (publisher notices) | `CONTEXT_DEV_API_KEY` | [API keys](https://www.context.dev/dashboard/api-keys) | [1,000 credits once for new Free organizations](https://docs.context.dev/account/credits#free-balance-and-refills) |
 | TinyFish (publisher pages, PDF text, paper and web search) | `TINYFISH_API_KEY` | [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) | One key for Fetch and Search |
 
 Set Semantic Scholar / NCBI keys via `export` or `.env` file. Elsevier keys are read from the local pybliometrics config, normally `~/.config/pybliometrics.cfg`; do not copy API keys into this plugin.
@@ -165,6 +166,49 @@ curl -s -G https://api.search.tinyfish.ai \
 ```
 
 The query is sent to the TinyFish API. The same T3 rules apply: a hit is a lead, not a record. Take the DOI, PMID or arXiv ID from the result or the page and verify it before citing; read the page itself with TinyFish Fetch above.
+
+### Publisher correction notices (optional, T3)
+
+With `CONTEXT_DEV_API_KEY` set and the user's consent, [Context.dev web search](https://docs.context.dev/search/web) can find new correction notices for older papers when updating a review. Restrict results to the journals' sites, a language and an inclusive publication window. Use public terms only. The query and filters go to Context.dev, not to the bibliographic databases. Pricing: 1 credit per 10 web results, +1 with highlights (not requested here).
+
+This example requires direct HTTPS access; skip it if your network requires a proxy. Replace the topic, publisher domains and dates for your review, then run once with Python 3:
+
+```python
+import http.client
+import json
+import os
+
+key = os.environ.get("CONTEXT_DEV_API_KEY", "").strip()
+if not key:
+    raise SystemExit("Set CONTEXT_DEV_API_KEY first")
+if os.getenv("https_proxy") or os.getenv("HTTPS_PROXY"):
+    raise SystemExit("This example does not support a proxy")
+body = {
+    "query": '"author correction" climate change',
+    "index": {
+        "id": "web",
+        "includeDomains": ["nature.com", "link.springer.com"],
+        "languages": ["en"],
+        "date": {"from": "2025-01-01", "to": "2025-06-30"},
+    },
+    "limit": 5,
+}
+conn = http.client.HTTPSConnection("api.context.dev", timeout=20)
+try:
+    conn.request("POST", "/v1/search", json.dumps(body),
+                 {"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    response = conn.getresponse()
+    if response.status != 200:
+        raise SystemExit(f"Search failed: HTTP {response.status}")
+    for hit in json.load(response)["results"]:
+        print(json.dumps({k: hit.get(k) for k in ("title", "url", "published_at")}))
+except (OSError, http.client.HTTPException, ValueError):
+    raise SystemExit("Search failed; check connectivity and the response format") from None
+finally:
+    conn.close()
+```
+
+Treat each hit as a lead. Check the notice on the publisher's site, match it to the original paper, and verify both DOI records in CrossRef before citing. `published_at` describes the indexed page, not necessarily the original paper. The date filter excludes undated pages, so no hits does not rule out a correction.
 
 ### Google Scholar as JSON (optional)
 
