@@ -17,6 +17,8 @@ Preserve the observations. Make consequential transformations, exclusions and un
 
 Render in the requested or established environment. If unclear, check the [backend preference](scripts/nature_figure_backend.py) before asking.
 
+For new plots, default to Arial for Latin text, with bold titles and regular labels. Fall back to Helvetica, then DejaVu Sans, then the system sans-serif. Follow explicit user, template or journal typography requirements.
+
 After every generated or revised Python/R scientific figure, run [collision checks](scripts/audit_figure_collisions.py) on the exported PDF. Check [alignment](scripts/audit_panel_alignment.py) for comparable panels. Use the [print checks](references/print-checks.md) to read the result at its intended size, correct concrete defects and verify the revision.
 
 When useful, consult [panel roles](references/multipanel-evidence-architecture.md) or [Results structure](../nature-shared/core/nature-results-discussion.md). Apply [Nature](references/nature-article-requirements.md) or [NMI](../nature-shared/journal-formats/nature-machine-intelligence.md) requirements only for the corresponding journal.

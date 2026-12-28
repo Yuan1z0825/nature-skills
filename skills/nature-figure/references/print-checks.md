@@ -4,6 +4,8 @@ Inspect the final export at the requested dimensions. Look for clipping, ambiguo
 
 Now trace a specific observation across views to its value, unit and comparator. Can you recover a small but meaningful difference or an exception? If the reader has to keep searching, try direct labels, aligned groups or a compact key. Match precision to the evidence. Remove competing decoration and redundant steps while keeping the values, denominators and uncertainty needed to check the claim. Respect requested views.
 
+Check the actual font families and weights in the exported figure. Look for unintended substitutions, missing glyphs and shifted labels, especially after a font change.
+
 Use the supplied scripts from the skill directory for a manuscript plot. Replace the paths with the actual files.
 
 ```sh

@@ -460,6 +460,22 @@
         }
       ],
       "files": []
+    },
+    {
+      "id": "default-plot-typography",
+      "prompt": "Use Python to plot temperature readings of 18, 23 and 29 °C at 0, 5 and 10 minutes. Use the title 'Heating curve', label both axes in English and export a PDF.",
+      "expected_output": "The exported PDF uses the preferred available typeface consistently with a bold heading and regular axis labels.",
+      "assertions": [
+        {
+          "name": "font_priority",
+          "description": "Latin text uses the first available family in the order Arial, Helvetica, DejaVu Sans, system sans-serif."
+        },
+        {
+          "name": "rendered_weights",
+          "description": "Check the PDF for a bold title, regular axis labels and a legible degree symbol."
+        }
+      ],
+      "files": []
     }
   ]
 }
