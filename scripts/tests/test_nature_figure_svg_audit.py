@@ -81,6 +81,18 @@ class SvgSchematicAuditTests(unittest.TestCase):
         data = svg('<g transform="translate(100,50)"><text x="10" y="10" style="font-size:6pt">A</text></g>')
         self.assertEqual(self.run_audit(data).returncode, 0)
 
+    def test_rotate_transform_on_compliant_text_passes(self) -> None:
+        data = svg('<text x="10" y="60" transform="rotate(-90 10 60)">Intensity (a.u.)</text>')
+        result = self.run_audit(data)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("verdict: PASS", result.stdout)
+
+    def test_rotate_transform_with_small_text_fails(self) -> None:
+        data = svg('<text x="10" y="60" font-size="4" transform="rotate(-90 10 60)">tiny</text>')
+        result = self.run_audit(data)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("text.small", result.stdout)
+
     def test_non_svg_and_doctype_are_not_auditable(self) -> None:
         self.assertEqual(self.run_audit(b"just text").returncode, 2)
         bomb = b'<!DOCTYPE svg [<!ENTITY a "x">]><svg xmlns="http://www.w3.org/2000/svg"><text>&a;</text></svg>'
