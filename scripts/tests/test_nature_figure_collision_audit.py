@@ -84,6 +84,38 @@ class CollisionGeometryTests(unittest.TestCase):
         self.assertIn("text-stroke", kinds)
         self.assertEqual(AUDIT.exit_code(result), 1)
 
+    def test_zero_width_hairline_strokes_crossing_text_fail(self) -> None:
+        page = AUDIT.PageGeometry(
+            page=1,
+            bbox=(0, 0, 200, 120),
+            texts=[
+                AUDIT.TextBox(0, "CrossedH", (50, 40, 100, 54)),
+                AUDIT.TextBox(1, "CrossedV", (120, 40, 160, 54)),
+                AUDIT.TextBox(2, "Clear", (50, 10, 90, 22)),
+            ],
+            traces=[
+                AUDIT.TraceBox(0, "CrossedH", (50, 40, 100, 54)),
+                AUDIT.TraceBox(1, "CrossedV", (120, 40, 160, 54)),
+                AUDIT.TraceBox(2, "Clear", (50, 10, 90, 22)),
+            ],
+            strokes=[
+                AUDIT.StrokePath(0, (20, 47, 180, 47), 0.0, (((20, 47), (180, 47)),)),
+                AUDIT.StrokePath(1, (140, 10, 140, 90), 0.0, (((140, 10), (140, 90)),)),
+                AUDIT.StrokePath(2, (20, 100, 180, 100), 0.0, (((20, 100), (180, 100)),)),
+            ],
+        )
+
+        result = AUDIT.audit_geometries([page])
+        stroke_texts = [
+            finding["text"]
+            for finding in result["findings"]
+            if finding["kind"] == "text-stroke"
+        ]
+
+        self.assertEqual(result["verdict"], "FIX BEFORE DELIVERY")
+        self.assertEqual(stroke_texts, ["CrossedH", "CrossedV"])
+        self.assertEqual(AUDIT.exit_code(result), 1)
+
     def test_contained_fill_is_informational_but_partial_fill_warns(self) -> None:
         page = AUDIT.PageGeometry(
             page=1,
