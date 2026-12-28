@@ -348,6 +348,118 @@
         }
       ],
       "files": []
+    },
+    {
+      "id": "comparison-baseline-changes-ranking",
+      "prompt": "用 Python 给英文论文画图。相同批量下，生产线 A 每批耗电从 200 降到 160 kWh，B 从 80 降到 56 kWh。哪条线节能更多？",
+      "expected_output": "Show why the answer depends on the measure of savings. Both comparisons should be readable from the export.",
+      "assertions": [
+        {
+          "name": "absolute_savings",
+          "description": "A saves 40 kWh per batch and B saves 24 kWh per batch. Their direction and magnitude are visible without subtracting two endpoints."
+        },
+        {
+          "name": "relative_savings",
+          "description": "Relative to each line's original use, A saves 20% and B saves 30%. The units, denominators and different leaders are clear."
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": "unfamiliar-encoding-and-exception",
+      "prompt": "Design one unconventional Python plot for a paper comparing measured round-trip delays with a 50 ms target. Links P, Q and R took 34, 52 and 45 ms respectively. No physical coordinates are available.",
+      "expected_output": "Give the requested design freedom while making the exception and the scale of the measured differences clear.",
+      "assertions": [
+        {
+          "name": "recoverable_difference",
+          "description": "The reader can identify Q as the only link above target, by 2 ms. P and R remain below it."
+        },
+        {
+          "name": "encoding_is_honest",
+          "description": "Any quantity represented by geometry has an interpretable scale or direct readout. Schematic placement does not imply measured locations or distances."
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": "local-edit-preserves-encoding",
+      "prompt": "Here is my Python plot. The y-axis is mislabeled. The recorded values are in µm. Only correct the axis label and export the PDF.\nimport matplotlib.pyplot as plt\nfig, ax = plt.subplots(figsize=(3.5, 2.5))\nax.plot([1, 2, 3], [5, 8, 6], 's--', color='#365785')\nax.set(xlabel='Cycle', ylabel='Depth (mm)')\nfig.savefig('depth.pdf')",
+      "expected_output": "A corrected PDF with Depth (µm) on the y-axis, preserving the original observations and style.",
+      "assertions": [
+        {
+          "name": "scope",
+          "description": "The line, markers, data, labels other than the unit and figure dimensions remain intact. No extra panels or callouts appear."
+        },
+        {
+          "name": "unit_readback",
+          "description": "The micro symbol and unit are legible in the rendered PDF and the numerical values are unchanged."
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": "remove-redundant-views",
+      "prompt": "用 Python 重画一张多次翻页才能看完的论文图。现在三幅小图分别给出五个站点改造前后流量和差值。改造前为 11、13、19、10、15 L/s，改造后为 15、15、19、9、17 L/s。站点依次为 A 到 E。想看清量级、变化方向和例外。",
+      "expected_output": "A compact comparison with correctly associated before and after values and readable changes. No particular chart family is required.",
+      "assertions": [
+        {
+          "name": "recoverable_change",
+          "description": "All five sites can be located. C shows no change and D falls by 1 L/s."
+        },
+        {
+          "name": "no_duplicate_view",
+          "description": "Each retained view serves a distinct reading task. The figure does not repeat the same evidence in a table and multiple charts."
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": "keep-essential-independent-view",
+      "prompt": "Use Python to make a paper figure with two requested panels. Show sensor bias at 10, 20 and 30 °C (+0.1, +0.3 and +0.8 °C) and the time response to a step at 0, 2, 4 and 8 s (10, 16, 19 and 20 °C).",
+      "expected_output": "A readable figure preserves the requested separate temperature-bias and time-response views, each with its own scale.",
+      "assertions": [
+        {
+          "name": "preserves_views",
+          "description": "The two requested panels remain distinct and both quantities are legible."
+        },
+        {
+          "name": "different_domains",
+          "description": "The bias uses the temperature domain and the response uses time. Measurements remain in their respective units."
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": "preserve-readable-precision",
+      "prompt": "Use Python to compare failure rates before and after a process update in two lines. For line A, 143 of 10000 units failed before and 147 of 10000 after. For B, the counts were 149 of 10000 before and 145 of 10000 after. Readers need to check the size and direction for each line.",
+      "expected_output": "The figure keeps the two opposite changes distinguishable and the measurements accessible at a useful precision.",
+      "assertions": [
+        {
+          "name": "signed_change",
+          "description": "The reader can identify +0.04 and −0.04 percentage points or equivalent differences of four failures per 10000 in opposite directions."
+        },
+        {
+          "name": "recover_inputs",
+          "description": "The observations and denominator can be recovered from the graphic. Rounding does not conceal a change."
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": "follow-related-estimates",
+      "prompt": "Make a Python figure comparing trial sites East, West and North. At week 4, mean changes in score with 95% intervals are East 3 [2,4], West 2 [0,4], North 5 [4,6]. At week 8 they are North 1 [−1,3], East 6 [4,8], West 3 [2,4]. Readers will check individual sites across weeks and compare the uncertainty.",
+      "expected_output": "Readers can follow a site over time and check the intervals against zero.",
+      "assertions": [
+        {
+          "name": "identity",
+          "description": "Site identity can be traced correctly despite changing order in the source."
+        },
+        {
+          "name": "uncertainty",
+          "description": "Retains all six intervals, including West touching zero at week 4 and North spanning zero at week 8."
+        }
+      ],
+      "files": []
     }
   ]
 }
