@@ -15,11 +15,11 @@ context.
 
 ## Recommended Web Access Workflow
 
-Use this section only after legitimate OA sources are unavailable: directly for English publishers outside Elsevier/Springer Nature/IEEE, or after the user explicitly accepts Web Access fallback when both a supported publisher API and the OA fallback failed. Start from Web of Science or the configured library portal and reuse the user's authenticated browser session.
+Use this section only after legitimate OA sources are unavailable: for up to **3** institutional-browser papers per run (guarded by `scripts/lib/institutional-guard.mjs` with cross-run cooldown, rolling hourly/daily quotas, and a 24-hour circuit breaker). Automated Web of Science `--topic` scraping is disabled; discover papers via open metadata APIs first and pass definite DOIs or exact titles.
 
-Before using the library route, check for legitimate open-access availability when the article metadata suggests OA or the user provides an OA/open journal paper. Use PMC, publisher OA links, arXiv, DOI landing pages with clear open PDF access, or a known lawful PDF URL. If an OA PDF is available, download and verify it directly, mark `open_access_downloaded`, and record the OA source in the manifest. Do not require institutional login for an article that is already openly available.
+Before using the library route, check for legitimate open-access availability when the article metadata suggests OA or the user provides an OA/open journal paper. Use PMC, arXiv, and lawful open repositories first (in multi-paper batches, `open-access-provider.mjs` automatically skips commercial `publisher_oa` web links to avoid triggering campus-IP rate alarms). If an OA PDF is available, download and verify it directly, mark `open_access_downloaded`, and record the OA source in the manifest. Do not require institutional login for an article that is already openly available.
 
-Important distinction: `--topic` is a Web of Science topic search, not an exact-title resolver. For a known exact title, especially conference/arXiv papers without DOI, prefer `--title "<exact title>" --open-access` or `--pdf-url` when the legitimate PDF URL is known. In testing, `--topic "Attention Is All You Need"` matched an unrelated HBR article first, while `--title "Attention Is All You Need" --open-access` correctly downloaded arXiv `1706.03762v7`.
+For a known exact title without DOI (such as arXiv/conference preprints), use `--title "<exact title>" --open-access` or `--pdf-url` when a legitimate open PDF URL is known.
 
 Web of Science hosts to recognize: `webofscience.clarivate.cn`, `www.webofscience.com`, `*.webofknowledge.com`, `*.clarivate.com`. Note: WoS renders records inside **shadow DOM with a virtualized list** — when scraping manually you must pierce shadow roots and scroll to load more rows (the batch script already does this).
 
@@ -55,16 +55,13 @@ Reduce the chance of triggering them by using a conservative access pattern:
 5. Reuse the same tab after the user completes a verification step instead of opening repeated new tabs.
 6. Avoid retry loops. Use one attempt by default and no more than two attempts on the same tab before handing the page to the user.
 
-When a publisher verification page appears:
+When a publisher verification page, CAPTCHA, Cloudflare challenge, CNKI slider, `403`, or `429` appears:
 
-1. First, **attempt automatic verification** via the built-in anti-bot module (`scripts/lib/anti-bot.mjs`). The module tries: simple click challenges, ScienceDirect robot check, Cloudflare Turnstile, slider CAPTCHA (including CNKI Geetest-style), and reCAPTCHA checkbox.
-2. If auto-verification succeeds, continue the download from the resolved page.
-3. If auto-verification fails:
-   a. Stop automated actions on that tab.
-   b. Record the paper with status `verification_auto_failed`. Use `sciencedirect_robot_check` only when no automatic interaction was possible.
-   c. Tell the user which paper and tab need manual attention.
-   d. After the user says the verification is complete, continue from the same tab and try the visible article/PDF route once.
-   e. If verification immediately reappears, mark `do_not_auto_retry` and move on.
+1. **Do NOT attempt automated solving** (`scripts/lib/anti-bot.mjs` bypass is permanently disabled).
+2. Stop all automated actions on that tab and halt remaining institutional browser items in the run.
+3. Let `scripts/lib/institutional-guard.mjs` trip the persistent 24-hour circuit breaker for that publisher/CNKI.
+4. Record the paper with its canonical wall status (`sciencedirect_robot_check`, `publisher_verification_waiting_user`, `publisher_blocked_waiting_user`, or `rate_limited`) and hand off to the user to inspect/download manually in Chrome.
+5. Never loop retries or open fresh tabs to get around the challenge. Only reset the circuit breaker via `node scripts/batch_download.mjs --reset-circuit-breaker <bucket>` after the user explicitly confirms their campus session is healthy.
 
 Create or update `publisher_verification.tsv` when publisher checks interrupt a batch. Use this header:
 
@@ -107,7 +104,7 @@ The agent may click a saved-login confirmation button only when all conditions a
 1. The page is on an expected institutional, library, federation, or database domain for the user's configured route.
 2. The user has explicitly authorized this action in the current conversation, for example: "可以点这个机构登录确认按钮".
 3. The visible action is clearly a login/confirm/continue button, such as 登录, 登 录, 确认登录, 继续登录, Continue, Proceed, or Sign in.
-4. There is no visible QR-only login, SMS/OTP field, push-approval prompt, password reset prompt, consent-to-share-new-data prompt, or account/security warning. (Slider CAPTCHAs and simple robot checks are now auto-attemptable — see Boundaries in `../SKILL.md`.)
+4. There is no visible QR-only login, SMS/OTP field, push-approval prompt, password reset prompt, consent-to-share-new-data prompt, CAPTCHA/slider/robot check, or account/security warning. (Automated CAPTCHA/slider/robot solving is disabled — always hand off immediately.)
 5. The agent does not read, reveal, copy, store, type, or modify credentials.
 ```
 
@@ -130,7 +127,7 @@ try_aggregation_entry_route
 mark_no_authorized_pdf
 ```
 
-For a CARSI retry batch, process one or a few tabs at a time. Do not open many login tabs in parallel; it can confuse the user's session and increase publisher or SSO risk.
+For CARSI/institutional retry tasks, process only single papers manually with user confirmation (and strictly within the 3-paper/run cap, cooldown, and hourly/daily quotas). Never open multiple login tabs or run automated retry loops.
 
 ## Download PDF From Browser Context
 

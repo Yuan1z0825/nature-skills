@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { downloadPublisherArticle } from "../../scripts/lib/publisher-providers.mjs";
+import { downloadPublisherArticle, parseRetryAfterMs } from "../../scripts/lib/publisher-providers.mjs";
 
 function response(body, { status = 200, contentType = "application/pdf" } = {}) {
   return new Response(body, { status, headers: { "content-type": contentType } });
@@ -110,5 +110,39 @@ describe("publisher API providers", () => {
     });
     assert.equal(calls, 2);
     assert.equal(result.status, "downloaded");
+  });
+
+  test("respects Retry-After on HTTP 429 and stops immediately when Retry-After is long", async () => {
+    assert.equal(parseRetryAfterMs("3"), 3000);
+    const sleeps = [];
+    let calls = 0;
+    const recovered = await downloadPublisherArticle({ doi: "10.1016/rate", title: "Rate Example" }, {
+      provider: "elsevier",
+      credentials: { api_key: "key" },
+      outDir: fs.mkdtempSync(path.join(os.tmpdir(), "provider-")),
+      fetchImpl: async () => ++calls === 1
+        ? new Response("slow down", { status: 429, headers: { "retry-after": "2" } })
+        : response(Buffer.from("%PDF-1.7\ncontent")),
+      sleepImpl: async (ms) => { sleeps.push(ms); },
+    });
+    assert.equal(recovered.status, "downloaded");
+    assert.deepEqual(sleeps, [2000]);
+
+    let longCalls = 0;
+    const longSleeps = [];
+    const stopped = await downloadPublisherArticle({ doi: "10.1016/rate-long", title: "Rate Long" }, {
+      provider: "elsevier",
+      credentials: { api_key: "key" },
+      outDir: fs.mkdtempSync(path.join(os.tmpdir(), "provider-")),
+      fetchImpl: async () => {
+        longCalls += 1;
+        return new Response("quota exceeded", { status: 429, headers: { "retry-after": "120" } });
+      },
+      sleepImpl: async (ms) => { longSleeps.push(ms); },
+    });
+    assert.equal(longCalls, 1);
+    assert.deepEqual(longSleeps, []);
+    assert.equal(stopped.status, "rate_limited");
+    assert.equal(stopped.retryAfterSeconds, 120);
   });
 });

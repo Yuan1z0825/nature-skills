@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import {
   STATUS,
   classifyWall,
+  isCircuitBreakerWall,
   mapLegacyStatus,
   isUserHandoff,
   isSuccess,
@@ -92,9 +93,25 @@ describe("classifyWall", () => {
     assert.equal(r, null);
   });
 
+  test("rate-limit notice -> rate_limited", () => {
+    const r = classifyWall("https://publisher.com/x", "Too Many Requests", "429 rate limit exceeded");
+    assert.equal(r.status, STATUS.RATE_LIMITED);
+  });
+
   test("empty inputs -> null", () => {
     const r = classifyWall("", "", "");
     assert.equal(r, null);
+  });
+});
+
+describe("isCircuitBreakerWall", () => {
+  test("classifies anti-bot, 403, and 429 statuses as breaker-tripping walls", () => {
+    assert.equal(isCircuitBreakerWall(STATUS.SCIENCEDIRECT_ROBOT_CHECK), true);
+    assert.equal(isCircuitBreakerWall(STATUS.PUBLISHER_VERIFICATION_WAITING_USER), true);
+    assert.equal(isCircuitBreakerWall(STATUS.PUBLISHER_BLOCKED_WAITING_USER), true);
+    assert.equal(isCircuitBreakerWall(STATUS.RATE_LIMITED), true);
+    assert.equal(isCircuitBreakerWall(STATUS.CARSI_WAITING_USER), false);
+    assert.equal(isCircuitBreakerWall(STATUS.DOWNLOADED), false);
   });
 });
 

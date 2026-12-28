@@ -39,6 +39,19 @@ export function chooseDirectUrlRoute({ pdfUrl = "", title = "", language = "", s
   return { provider: "direct_url", mode: "direct", reason: "explicit_pdf_url" };
 }
 
+export const API_BATCH_PROVIDERS = Object.freeze(["elsevier", "springer_nature", "ieee"]);
+export const INSTITUTIONAL_BROWSER_PROVIDERS = Object.freeze(["web_access", "cnki"]);
+
+export function isInstitutionalBrowserProvider(provider = "") {
+  return INSTITUTIONAL_BROWSER_PROVIDERS.includes(provider);
+}
+
+export function isBatchSafeProvider(provider = "", { hasCredentials = false } = {}) {
+  if (provider === "open_access") return true;
+  if (API_BATCH_PROVIDERS.includes(provider)) return Boolean(hasCredentials);
+  return false;
+}
+
 export function chooseRoute(article = {}) {
   if (article.routeOverride) return { provider: article.routeOverride, reason: "explicit_override" };
   if (isChineseLiterature(article)) return { provider: "cnki", reason: "chinese_literature" };

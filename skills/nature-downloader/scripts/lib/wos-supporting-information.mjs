@@ -1,6 +1,7 @@
 import path from "node:path";
 import { evalJs, navigate, sleep, waitForComplete } from "./cdp-utils.mjs";
 import { fetchAnyToFile } from "./pdf-utils.mjs";
+import { INSTITUTIONAL_LIMITS, jitterMs } from "./institutional-guard.mjs";
 
 const SUPPLEMENT_LABEL = /(?:supporting\s+information|supplement(?:ary|al)?(?:\s+(?:information|material|data|file|table|figure|video))?|source\s+data|\bmmc\d+\b)/i;
 const ATTACHMENT_URL = /(?:downloadSupplement|\/suppl_file\/|_si_|\bmmc\d+\b|\/supplementary\/)/i;
@@ -59,7 +60,7 @@ function filenameFromLink(link, url) {
   return path.basename(fromQuery || parsed.pathname) || "supplement";
 }
 
-export function selectSupportingInformationLinks(links, baseUrl, limit = 30) {
+export function selectSupportingInformationLinks(links, baseUrl, limit = INSTITUTIONAL_LIMITS.MAX_SI_ATTACHMENTS) {
   const attachments = [];
   const pages = [];
   const seen = new Set();
@@ -175,10 +176,12 @@ export async function downloadWosSupportingInformation({
   landingUrl,
   bundleDir,
   reservedFilenames = [],
+  maxAttachments = INSTITUTIONAL_LIMITS.MAX_SI_ATTACHMENTS,
   dependencies = {},
 }) {
   const scanPageImpl = dependencies.scanPageImpl || scanPage;
   const fetchAttachmentImpl = dependencies.fetchAttachmentImpl || fetchAttachmentWithNavigationFallback;
+  const sleepImpl = dependencies.sleepImpl || sleep;
 
   let landingLinks;
   try {
@@ -186,25 +189,26 @@ export async function downloadWosSupportingInformation({
   } catch (error) {
     return { status: "fetch_failed", found: 0, downloaded: 0, files: [], failures: [{ url: landingUrl, error: String(error).slice(0, 200) }] };
   }
-  const first = selectSupportingInformationLinks(landingLinks, landingUrl);
+  const first = selectSupportingInformationLinks(landingLinks, landingUrl, maxAttachments);
   const attachments = [...first.attachments];
   const seen = new Set(attachments.map((item) => item.url));
   const failures = [];
 
-  for (const page of first.pages) {
+  // Scan at most ONE nested supplementary landing page to avoid crawling publisher subpages.
+  for (const page of first.pages.slice(0, 1)) {
+    if (attachments.length >= maxAttachments) break;
     try {
       const nestedLinks = await scanPageImpl(proxy, tab, page.url);
-      const nested = selectSupportingInformationLinks(nestedLinks, page.url);
+      const nested = selectSupportingInformationLinks(nestedLinks, page.url, maxAttachments);
       for (const attachment of nested.attachments) {
         if (seen.has(attachment.url)) continue;
         seen.add(attachment.url);
         attachments.push(attachment);
-        if (attachments.length >= 30) break;
+        if (attachments.length >= maxAttachments) break;
       }
     } catch (error) {
       failures.push({ url: page.url, error: String(error).slice(0, 200) });
     }
-    if (attachments.length >= 30) break;
   }
 
   if (!attachments.length) {
@@ -219,15 +223,27 @@ export async function downloadWosSupportingInformation({
 
   const files = [];
   const usedNames = new Set(reservedFilenames.map((name) => String(name).toLowerCase()));
-  for (const attachment of attachments) {
+  for (let idx = 0; idx < attachments.length; idx += 1) {
+    if (idx > 0) await sleepImpl(jitterMs(INSTITUTIONAL_LIMITS.SI_ATTACHMENT_DELAY_MS));
+    const attachment = attachments[idx];
     const result = await fetchAttachmentImpl(
       proxy,
       tab,
       attachment,
       (meta) => uniqueAttachmentPath(bundleDir, attachment, meta, usedNames)
     ).catch((error) => ({ ok: false, err: String(error).slice(0, 200) }));
-    if (result.ok) files.push(result.file);
-    else failures.push({ url: attachment.url, error: result.err || "download failed" });
+    if (result.ok) {
+      files.push(result.file);
+    } else {
+      failures.push({ url: attachment.url, error: result.err || "download failed" });
+      if (
+        result.httpStatus === 403 ||
+        result.httpStatus === 429 ||
+        /403|429|forbidden|robot|captcha|verification|HTML response rejected/i.test(result.err || "")
+      ) {
+        break;
+      }
+    }
   }
   const downloaded = files.length;
   const status = downloaded === attachments.length && failures.length === 0 ? "downloaded" : downloaded > 0 ? "partial" : "fetch_failed";

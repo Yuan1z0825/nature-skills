@@ -7,9 +7,24 @@
 ## Workflow
 
 1. First identify the paper language, publisher, and whether supplementary information is needed.
-2. Prefer lawful publisher APIs when they are available; fall back to OA, repository, or institution-authorized access only when needed.
-3. Record the access path, failure reason, and reusable configuration so batch jobs remain auditable.
+2. Prefer **official publisher APIs** (self-governed by publisher quotas, safe for batch downloads); fall back to **public open repositories** (PMC, arXiv, non-publisher repositories; multi-paper batches automatically skip commercial `publisher_oa` web links).
+3. **Campus IP safety guard:** Institutional browser routes (Web Access, CNKI, browser SI) are **hard-limited to at most 3 papers per run**, with mandatory randomized in-run pacing, cross-run cooldowns, rolling hourly/daily quotas, and an immediate 24-hour circuit breaker on any CAPTCHA, robot check, `403`, or `429`. Automated Web of Science `--topic` scraping and automatic verification bypass are permanently disabled.
 4. Never bypass paywalls, DRM, CAPTCHAs, or two-factor verification, and never read or export browser cookies, passwords, localStorage, or session files.
+
+## Campus IP Anti-Ban Policy
+
+| Route | Batch Policy | Safeguards |
+|---|---|---|
+| **Official Publisher APIs** (configured Elsevier / Springer Nature / IEEE keys) | Batch `--dois` supported | Respects publisher quotas and HTTP `429` / `Retry-After`; multi-paper runs never spawn browser SI fetches |
+| **Public Open Repositories** (PMC / arXiv / non-publisher repos) | Batch `--dois` supported | 1.5–2.5s polite pacing; multi-paper runs automatically filter out commercial `publisher_oa` web URLs |
+| **Institutional Browser Routes** (Web Access / CNKI / `browser_pdf_downloader.mjs`) | **Hard cap: max 3 papers/run** | 25–65s in-run pacing; cross-run cooldown (≥60s global, ≥120s per publisher/CNKI); ≤5/hour & ≤15/day global (≤3/hour & ≤8/day per publisher); 24h circuit breaker on any anti-bot/403/429 |
+
+Inspect current guard usage or manually clear a circuit breaker only after confirming the campus session is clean:
+
+```bash
+node scripts/batch_download.mjs --guard-status
+node scripts/batch_download.mjs --reset-circuit-breaker elsevier
+```
 
 ## Supporting Information Confirmation
 
@@ -102,15 +117,16 @@ node scripts/batch_download.mjs \
   --out "./literature-downloads"
 ```
 
-Search by topic and download SI:
+Download a single paper with SI (multi-paper runs automatically skip browser SI; single-paper SI is capped at 5 files with 4–8s pacing):
 
 ```bash
 node scripts/batch_download.mjs \
-  --topic "rice blast resistance gene" \
-  --count 10 \
+  --dois "10.1007/s00122-021-03957-1" \
   --si \
   --out "./literature-downloads"
 ```
+
+> Note: Automated Web of Science `--topic` scraping has been disabled to prevent campus IP warnings. Discover definite DOIs via open metadata APIs (such as `nature-academic-search` or Crossref) first.
 
 For a known lawful full-text URL:
 
@@ -133,7 +149,7 @@ When Elsevier, Springer Nature, or IEEE APIs return no entitlement or no full te
 --no-api-fallback-web-for springer_nature
 ```
 
-For the whole batch, use `--api-fallback-web` or `--no-api-fallback-web`. Web Access reuses the user's logged-in Chrome institutional session; login, QR approval, OTP, and complex verification remain user actions.
+For the whole batch, use `--api-fallback-web` or `--no-api-fallback-web`, while **all institutional browser fallbacks remain hard-capped at 3 papers per run with cross-run cooldown, rolling quotas, and 24-hour circuit breaker** (excess items return `institutional_batch_blocked` with manual URLs). Web Access reuses the user's logged-in Chrome institutional session; login, QR approval, OTP, and any verification challenge remain manual user actions.
 
 ## Typical Requests
 
@@ -164,8 +180,8 @@ For the whole batch, use `--api-fallback-web` or `--no-api-fallback-web`. Web Ac
 ## Boundaries
 
 - The skill does not bypass paywalls, use mirror sites, or read/export cookies, passwords, localStorage, or session files.
-- For a visible slider, checkbox, robot check, or simple verification button, it first makes at most two bounded attempts in the same authenticated browser tab and continues when the page confirms success.
-- User action is required only after those attempts fail or for image selection, QR approval, SMS/OTP, passkeys, hardware keys, or two-factor authentication.
+- **Zero automated verification bypass:** The skill never attempts to click, drag, or solve CAPTCHAs, sliders, Cloudflare Turnstile, ScienceDirect robot checks, or reCAPTCHA. Any anti-bot challenge, `403`, or `429` immediately halts institutional automation, trips a 24-hour circuit breaker, and hands off to the user.
+- Institutional browser routes are hard-capped at 3 papers per run with cross-process cooldowns and rolling quotas; do not loop single-paper commands around the guard. Configure official publisher APIs for batch workflows.
 - Without legal access, the skill only reports status and possible alternatives.
 
 ## Related Skills

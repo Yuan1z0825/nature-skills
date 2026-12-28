@@ -43,6 +43,12 @@ export const STATUS = Object.freeze({
   METADATA_AMBIGUOUS: "metadata_ambiguous",
   RATE_LIMITED: "rate_limited",
 
+  // campus-ip-guard (hard safeguards against institutional IP bans)
+  INSTITUTIONAL_BATCH_BLOCKED: "institutional_batch_blocked",
+  INSTITUTIONAL_COOLDOWN_ACTIVE: "institutional_cooldown_active",
+  INSTITUTIONAL_QUOTA_EXCEEDED: "institutional_quota_exceeded",
+  CIRCUIT_BREAKER_TRIPPED: "circuit_breaker_tripped",
+
   // no access
   LIBRARY_NO_PERMISSION: "library_no_permission",
   NO_FULL_TEXT_LINK: "no_full_text_link",
@@ -66,17 +72,16 @@ const INSTITUTIONAL_HOST_RE =
 const ROBOT_CHECK_RE =
   /captcha|are you a robot|cloudflare|verify you are human|unusual traffic|bot verification|challenge/i;
 
-// Slider/drag CAPTCHA signals — auto-attemptable, return regular verification status.
+// Slider/drag CAPTCHA signals — treated as hard verification stop (never auto-bypassed).
 const SLIDER_CAPTCHA_RE =
   /滑块验证|滑动验证|拖动滑块|拼图验证|请按住滑块|请拖动|请滑动|drag the slider|slide to verify|slide to unlock|slider verification/i;
 
-// CNKI / Chinese institutional login signals.
-const CNKI_LOGIN_RE =
-  /登录|统一身份认证|机构登录|校外访问|账号登录|扫码登录|验证码/i;
+// Publisher access-denied / rate-limit signals.
+const RATE_LIMIT_RE =
+  /too many requests|rate limit|访问频率过高|操作过于频繁|请求过于频繁|异常访问|\b429\b/i;
 
-// Publisher access-denied signals.
 const ACCESS_DENIED_RE =
-  /access denied|don't have permission|forbidden|403|无权访问|权限不足/i;
+  /access denied|don't have permission|forbidden|\b403\b|无权访问|权限不足/i;
 
 /**
  * Classify a wall (login / verification / block) from URL + title + body hint.
@@ -106,9 +111,9 @@ export function classifyWall(url, title, bodyHint = "") {
     return { status: STATUS.SCIENCEDIRECT_ROBOT_CHECK, reason: "ScienceDirect robot check" };
   }
 
-  // 3. Slider / drag CAPTCHA — auto-attemptable, classify as publisher verification.
+  // 3. Slider / drag CAPTCHA — hard stop, hand off to user and trip circuit breaker.
   if (SLIDER_CAPTCHA_RE.test(s)) {
-    return { status: STATUS.PUBLISHER_VERIFICATION_WAITING_USER, reason: "slider captcha — auto-attemptable" };
+    return { status: STATUS.PUBLISHER_VERIFICATION_WAITING_USER, reason: "slider captcha — manual verification required" };
   }
 
   // 4. Generic publisher verification (CAPTCHA / Cloudflare / bot check).
@@ -116,7 +121,12 @@ export function classifyWall(url, title, bodyHint = "") {
     return { status: STATUS.PUBLISHER_VERIFICATION_WAITING_USER, reason: "publisher verification challenge" };
   }
 
-  // 5. Publisher access denied / forbidden / paywall block.
+  // 5. Explicit publisher rate-limit / abnormal-traffic notice.
+  if (RATE_LIMIT_RE.test(s)) {
+    return { status: STATUS.RATE_LIMITED, reason: "publisher rate limit detected" };
+  }
+
+  // 6. Publisher access denied / forbidden / paywall block.
   if (ACCESS_DENIED_RE.test(s)) {
     return { status: STATUS.PUBLISHER_BLOCKED_WAITING_USER, reason: "publisher access denied" };
   }
@@ -156,6 +166,20 @@ export function isUserHandoff(status) {
     status === STATUS.RETRY_AFTER_USER_VERIFICATION ||
     status === STATUS.VERIFICATION_AUTO_FAILED
     || status === STATUS.API_FALLBACK_CONFIRMATION_REQUIRED
+  );
+}
+
+/**
+ * Is this status an anti-bot, rate-limit, or access-block signal that MUST
+ * trip the persistent institutional circuit breaker?
+ */
+export function isCircuitBreakerWall(status) {
+  return (
+    status === STATUS.SCIENCEDIRECT_ROBOT_CHECK ||
+    status === STATUS.PUBLISHER_VERIFICATION_WAITING_USER ||
+    status === STATUS.PUBLISHER_BLOCKED_WAITING_USER ||
+    status === STATUS.VERIFICATION_AUTO_FAILED ||
+    status === STATUS.RATE_LIMITED
   );
 }
 

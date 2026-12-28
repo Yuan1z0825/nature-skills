@@ -22,10 +22,11 @@ describe("WoS supporting information selection", () => {
     assert.equal(shouldUseCleanWosBundle({ title: "OA title", openAccess: true, si: true }), false);
   });
 
-  test("applies one explicit SI choice to a WoS topic batch", () => {
-    const args = parseArgs(["node", "batch_download.mjs", "--topic", "rice", "--si"]);
-    assert.equal(args.topic, "rice");
-    assert.equal(args.si, true);
+  test("rejects WoS topic batch arguments to protect campus IP access", () => {
+    assert.throws(
+      () => parseArgs(["node", "batch_download.mjs", "--topic", "rice", "--si"]),
+      /--topic.*disabled/i
+    );
   });
 
   test("uses a quoted exact-phrase query when a title is supplied", () => {
@@ -132,6 +133,7 @@ describe("clean article bundle", () => {
           });
           return { ok: true, file, bytes: 100 };
         },
+        sleepImpl: async () => {},
       },
     });
 
@@ -215,9 +217,54 @@ describe("clean article bundle", () => {
           if (url.endsWith("/article")) return [{ text: "Supplementary Information", href: "/supplement-page" }];
           throw new Error("publisher verification required");
         },
+        sleepImpl: async () => {},
       },
     });
     assert.equal(result.status, "fetch_failed");
     assert.match(result.failures[0].error, /verification required/);
+  });
+
+  test("caps attachments at 5, paces between downloads, and stops immediately on HTTP 403", async () => {
+    const sleeps = [];
+    let fetchCalls = 0;
+    const links = Array.from({ length: 10 }, (_, idx) => ({
+      text: `Supplementary file ${idx + 1}`,
+      href: `/files/suppl-${idx + 1}.pdf`,
+    }));
+    const capped = await downloadWosSupportingInformation({
+      proxy: "proxy",
+      tab: "tab",
+      landingUrl: "https://publisher.test/article",
+      bundleDir: "/tmp/out/Article",
+      dependencies: {
+        scanPageImpl: async () => links,
+        fetchAttachmentImpl: async (_proxy, _tab, attachment, resolvePath) => {
+          fetchCalls += 1;
+          return { ok: true, file: resolvePath({ url: attachment.url, contentType: "application/pdf", contentDisposition: "" }), bytes: 50 };
+        },
+        sleepImpl: async (ms) => { sleeps.push(ms); },
+      },
+    });
+    assert.equal(capped.downloaded, 5);
+    assert.equal(fetchCalls, 5);
+    assert.equal(sleeps.length, 4);
+
+    let abortCalls = 0;
+    const aborted = await downloadWosSupportingInformation({
+      proxy: "proxy",
+      tab: "tab",
+      landingUrl: "https://publisher.test/article",
+      bundleDir: "/tmp/out/Article",
+      dependencies: {
+        scanPageImpl: async () => links,
+        fetchAttachmentImpl: async () => {
+          abortCalls += 1;
+          return { ok: false, httpStatus: 403, err: "HTTP 403" };
+        },
+        sleepImpl: async () => {},
+      },
+    });
+    assert.equal(abortCalls, 1);
+    assert.equal(aborted.status, "fetch_failed");
   });
 });
