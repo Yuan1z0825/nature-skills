@@ -91,4 +91,61 @@ describe("OA provider waterfall", () => {
     });
     assert.equal(result.oaAssessment, "confirmed_oa");
   });
+
+  test("batchSafeOnly skips commercial publisher_oa and Crossref publisherPdfUrl while allowing repositories", async () => {
+    const fetched = [];
+    const skippedOnly = await downloadOpenAccessArticle({
+      doi: "10.1016/oa-publisher-only",
+      title: "Publisher OA",
+      license: "https://creativecommons.org/licenses/by/4.0/",
+      publisherPdfUrl: "https://www.sciencedirect.com/science/article/pii/S1/pdfft",
+    }, {
+      email: "researcher@example.org",
+      outDir: fs.mkdtempSync(path.join(os.tmpdir(), "oa-batch-safe-")),
+      batchSafeOnly: true,
+      fetchImpl: async (url) => {
+        const s = String(url);
+        fetched.push(s);
+        if (s.includes("europepmc")) return Response.json({ resultList: { result: [] } });
+        if (s.includes("unpaywall")) {
+          return Response.json({
+            is_oa: true,
+            best_oa_location: { url_for_pdf: "https://www.sciencedirect.com/oa.pdf", host_type: "publisher" },
+            oa_locations: [],
+          });
+        }
+        throw new Error(`must not hit commercial publisher web URL in batchSafeOnly mode: ${s}`);
+      },
+    });
+    assert.equal(skippedOnly.status, "oa_not_found");
+    assert.equal(skippedOnly.oaChecks.batch_safe_only, true);
+    assert.equal(skippedOnly.oaChecks.skipped_publisher_oa_urls.length, 2);
+    assert.equal(fetched.some((u) => u.includes("sciencedirect.com")), false);
+
+    const repoAllowed = await downloadOpenAccessArticle({
+      doi: "10.1016/oa-with-repo",
+      title: "Repo OA",
+    }, {
+      email: "researcher@example.org",
+      outDir: fs.mkdtempSync(path.join(os.tmpdir(), "oa-batch-repo-")),
+      batchSafeOnly: true,
+      fetchImpl: async (url) => {
+        const s = String(url);
+        if (s.includes("europepmc")) return Response.json({ resultList: { result: [] } });
+        if (s.includes("unpaywall")) {
+          return Response.json({
+            is_oa: true,
+            best_oa_location: { url_for_pdf: "https://www.sciencedirect.com/oa.pdf", host_type: "publisher" },
+            oa_locations: [{ url_for_pdf: "https://repo.example/paper.pdf", host_type: "repository" }],
+          });
+        }
+        if (s.includes("repo.example")) {
+          return new Response(Buffer.from("%PDF-1.7\nrepo"), { headers: { "content-type": "application/pdf" } });
+        }
+        throw new Error(`unexpected URL: ${s}`);
+      },
+    });
+    assert.equal(repoAllowed.status, "open_access_downloaded");
+    assert.equal(repoAllowed.oaEvidence.source, "repository");
+  });
 });

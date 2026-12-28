@@ -66,6 +66,7 @@ export async function downloadOpenAccessArticle(article, {
   email = "",
   outDir,
   fetchImpl = fetch,
+  batchSafeOnly = false,
 } = {}) {
   const pmcLookup = article.pmcid
     ? { pmcid: article.pmcid, checked: true }
@@ -90,9 +91,22 @@ export async function downloadOpenAccessArticle(article, {
       unpaywallError = String(error?.message || error).slice(0, 120);
     }
   }
-  const unpaywall = parseUnpaywallRecord(unpaywallRecord);
+  const allUnpaywall = parseUnpaywallRecord(unpaywallRecord);
+  const skippedPublisherUrls = [];
+  // In multi-paper batch runs, never fire rapid raw HTTP requests against commercial
+  // publisher web portals (Unpaywall publisher_oa or Crossref publisherPdfUrl) from a
+  // campus IP; restrict automated batch OA downloads to dedicated open repositories.
+  const unpaywall = batchSafeOnly
+    ? allUnpaywall.filter((candidate) => {
+        const isPublisherHosted = candidate.source === "publisher_oa" || candidate.hostType === "publisher";
+        if (isPublisherHosted) skippedPublisherUrls.push(candidate.url);
+        return !isPublisherHosted;
+      })
+    : allUnpaywall;
   const publisher = article.publisherPdfUrl && isOpenLicense(article.license)
-    ? [{ source: "publisher_oa", url: article.publisherPdfUrl, format: "pdf", version: "publishedVersion", license: article.license }]
+    ? (batchSafeOnly
+        ? (skippedPublisherUrls.push(article.publisherPdfUrl), [])
+        : [{ source: "publisher_oa", url: article.publisherPdfUrl, format: "pdf", version: "publishedVersion", license: article.license }])
     : [];
   const attempt = await tryCandidates(article, [...unpaywall, ...publisher], { outDir, fetchImpl });
   allAttempts.push(...attempt.attempts);
@@ -109,6 +123,8 @@ export async function downloadOpenAccessArticle(article, {
       pmc: { checked: pmcLookup.checked, pmcid: pmcid || "", error: pmcLookup.error || "" },
       unpaywall: { checked: unpaywallChecked, error: unpaywallError, is_oa: unpaywallRecord?.is_oa ?? null },
       crossref_license: article.license || "",
+      batch_safe_only: Boolean(batchSafeOnly),
+      ...(skippedPublisherUrls.length ? { skipped_publisher_oa_urls: [...new Set(skippedPublisherUrls)] } : {}),
     },
     oaAttempts: allAttempts,
   };

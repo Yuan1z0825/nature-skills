@@ -17,30 +17,11 @@ verification and delivery, or when an access attempt reaches a typed failure or 
 
 **Always confirm SI before file download.** Fetch SI only when the user explicitly chooses it (e.g. "连补充材料一起下", "include SI", "download supplementary", "把补充材料也下了"). When the user chooses no, pass `--no-si` and do not perform extra attachment navigation.
 
-When the user does ask for supporting information, use this method:
+**Campus-IP SI safeguard:** Browser-based SI downloads are **disabled in multi-paper runs** (`dois.length > 1`, returning `si.status = "skipped_in_batch_mode"`) so API/OA batches never secretly hammer publisher landing pages from a campus IP. For single-paper runs with `--si`:
 
-1. Open the article landing page, not only the PDF page.
-2. Extract all links with text or href matching:
-   - `Supporting Information`
-   - `Supplementary`
-   - `Supplemental`
-   - `/doi/suppl/`
-   - `/suppl_file/`
-   - `_si_`
-   - `mmc1`, `mmc2` (Elsevier/ScienceDirect supplement pattern)
-3. Download every PDF/DOCX/XLSX/video/data file that is clearly a legitimate supplement, using the browser context if needed.
-
-For the WoS batch route, an explicit SI request maps to `--si`. When an exact title is known, pass it as both `--topic` and `--title` with `--count 1`. WoS + `--si` must:
-
-- keep each paper in its own readable-title folder;
-- place only the verified main PDF and clearly labelled SI files in that folder;
-- preserve original attachment names when available;
-- follow a supplementary landing page at most one level deep;
-- exclude external repository links such as GitHub, Zenodo, Figshare, Dryad, and OSF;
-- keep the main PDF and report `si.status = not_found` when no SI exists;
-- report `partial` when some SI files fail without treating the main PDF as failed.
-
-Do not apply the clean per-article folder behavior to CNKI, `--open-access`, bare `--pdf-url`, or direct `--dois` routes.
+1. Open the article landing page only after `scripts/lib/institutional-guard.mjs` approves the request.
+2. Extract legitimate supplement links (`Supporting Information`, `Supplementary`, `/doi/suppl/`, `/suppl_file/`, `_si_`, `mmc1`/`mmc2`) excluding external repositories (`github.com`, `zenodo.org`, `figshare.com`, `dryad.org`, `osf.io`).
+3. Download at most **5** attachments per paper with **4–8 seconds** randomized pacing between files, rejecting HTML responses and stopping immediately (tripping the circuit breaker) on any `403`, `429`, or verification page.
 
 ACS fallback pattern, only after verifying the DOI and article page:
 
@@ -99,14 +80,17 @@ For project work, keep a folder like:
 
 ## Failure Handling
 
-If direct publisher navigation triggers ScienceDirect "Are you a robot?", Cloudflare, CAPTCHA, or another bot challenge:
+If direct publisher navigation or CNKI triggers ScienceDirect "Are you a robot?", Cloudflare, CAPTCHA, slider verification, `403`, or `429`:
 
-- First, attempt automatic verification via `scripts/lib/anti-bot.mjs`.
-- If auto-verification succeeds, continue the download normally.
-- If auto-verification fails, record `verification_auto_failed` or `sciencedirect_robot_check`.
-- Ask the user to solve it in Chrome.
-- Then continue once from the same now-open page.
-- If the same challenge immediately reappears, mark `do_not_auto_retry` and move on.
+- **Never attempt automatic solving** (`anti-bot.mjs` bypass is permanently disabled).
+- Stop automated browser actions immediately and let `scripts/lib/institutional-guard.mjs` trip the 24-hour circuit breaker for that publisher/CNKI.
+- Record `sciencedirect_robot_check`, `publisher_verification_waiting_user`, `publisher_blocked_waiting_user`, or `rate_limited` and hand off to the user in Chrome.
+- Do not retry or open additional tabs in a loop.
+
+If a run returns `institutional_batch_blocked`, `institutional_cooldown_active`, `institutional_quota_exceeded`, or `circuit_breaker_tripped`:
+
+- Do **not** work around the guard with shell/Python loops, sequential single-paper commands, `browser_pdf_downloader.mjs` loops, or manual edits to `~/.config/lit-dl/institutional-guard.json`.
+- Surface the blocked papers with their `manual_url` so the user can download selectively in Chrome or configure an official publisher API key.
 
 If shell `Invoke-WebRequest` or `curl` returns 403 but the PDF opens in Chrome:
 

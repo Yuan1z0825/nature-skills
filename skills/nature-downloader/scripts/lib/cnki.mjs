@@ -10,7 +10,7 @@ import {
   waitForComplete,
 } from "./cdp-utils.mjs";
 import { fetchAnyToFile, fetchNativeToFile, fetchToFile } from "./pdf-utils.mjs";
-import { handleVerification } from "./anti-bot.mjs";
+import { INSTITUTIONAL_LIMITS, jitterMs } from "./institutional-guard.mjs";
 
 export const DEFAULT_CNKI_URL = "https://kns.cnki.net/kns8s/defaultresult/index";
 
@@ -69,12 +69,20 @@ function classifyCnkiWall(url = "", title = "", body = "") {
   const wall = classifyWall(url, title, body);
   if (wall) return wall;
   const text = `${title} ${body}`;
-  // Slider/drag/puzzle CAPTCHA — auto-attemptable
+  // Frequency / abnormal-traffic warnings — immediately trip circuit breaker.
+  if (/访问频率过高|操作过于频繁|请求过于频繁|异常访问|下载频繁|您的ip|ip已被|429/i.test(text)) {
+    return { status: STATUS.RATE_LIMITED, reason: "CNKI rate limit or abnormal access warning" };
+  }
+  // Slider/drag/puzzle CAPTCHA — hard stop, NEVER auto-bypass.
   if (/滑块|滑动验证|拖动滑块|拼图验证|请按住滑块|请拖动|slide to verify|drag the slider|slide verification|slider captcha/i.test(text)) {
-    return { status: STATUS.PUBLISHER_VERIFICATION_WAITING_USER, reason: "CNKI slider captcha — auto-attemptable" };
+    return { status: STATUS.PUBLISHER_VERIFICATION_WAITING_USER, reason: "CNKI slider captcha — manual verification required" };
+  }
+  // Security / human verification prompts — hard stop, NEVER auto-bypass.
+  if (/安全验证|人机验证|验证码/i.test(text)) {
+    return { status: STATUS.PUBLISHER_VERIFICATION_WAITING_USER, reason: "CNKI security verification required" };
   }
   // Login/auth wall
-  if (/登录|统一身份认证|机构登录|校外访问|账号登录|扫码登录|验证码|安全验证|人机验证/i.test(text)) {
+  if (/登录|统一身份认证|机构登录|校外访问|账号登录|扫码登录/i.test(text)) {
     return { status: STATUS.CARSI_WAITING_USER, reason: "CNKI or institutional login required" };
   }
   if (/没有权限|无权访问|未订购|未购买|余额不足|下载权限|未开通|403|forbidden/i.test(text)) {
@@ -171,22 +179,41 @@ async function findDownloadCandidates(proxy, target) {
   return candidates.sort((a, b) => score(a) - score(b));
 }
 
-async function downloadCnkiSupportingInformation(proxy, target, title, outDir) {
+async function downloadCnkiSupportingInformation(proxy, target, title, outDir, { sleepImpl = sleep } = {}) {
+  const maxSi = INSTITUTIONAL_LIMITS.MAX_SI_ATTACHMENTS;
   const raw = await evalJs(
     proxy,
     target,
-    `JSON.stringify([...new Set([...document.querySelectorAll('a[href]')].filter(a=>/补充材料|附件|supplementary|supporting information|附录/i.test((a.innerText||'')+' '+a.href)).map(a=>a.href))].slice(0,20))`
+    `JSON.stringify([...new Set([...document.querySelectorAll('a[href]')].filter(a=>/补充材料|附件|supplementary|supporting information|附录/i.test((a.innerText||'')+' '+a.href)).map(a=>a.href))].slice(0,${maxSi}))`
   ).catch(() => "[]");
   const links = JSON.parse(raw || "[]");
   const files = [];
+  let wallStatus = "";
   for (let index = 0; index < links.length; index += 1) {
+    if (index > 0) await sleepImpl(jitterMs(INSTITUTIONAL_LIMITS.SI_ATTACHMENT_DELAY_MS));
     const url = links[index];
     const name = (new URL(url).pathname.split("/").pop() || `si-${index + 1}`).replace(/[\/:*?"<>|]+/g, "_");
     const outPath = path.join(outDir, "SupportingInformation", `${safeCnkiFileName(title, "")}__${name}`);
     const downloaded = await fetchAnyToFile(proxy, target, url, outPath, { rejectHtml: true }).catch(() => ({ ok: false }));
-    if (downloaded.ok) files.push(downloaded.file);
+    if (downloaded.ok) {
+      files.push(downloaded.file);
+    } else if (downloaded.httpStatus === 429) {
+      wallStatus = STATUS.RATE_LIMITED;
+      break;
+    } else if (downloaded.httpStatus === 403) {
+      wallStatus = STATUS.PUBLISHER_BLOCKED_WAITING_USER;
+      break;
+    } else if (/HTML response rejected/i.test(downloaded.err || "")) {
+      break;
+    }
   }
-  return { status: files.length ? "downloaded" : "not_found", found: links.length, count: files.length, files };
+  return {
+    status: wallStatus || (files.length ? "downloaded" : "not_found"),
+    found: links.length,
+    count: files.length,
+    files,
+    ...(wallStatus ? { reason: `CNKI SI stopped immediately on ${wallStatus}` } : {}),
+  };
 }
 
 export function filterCnkiDownloadCandidates(candidates = [], format = "any") {
@@ -207,25 +234,14 @@ export async function downloadCnkiTitle(proxy, title, outDir, { cnkiUrl = DEFAUL
     let snap = await pageSnapshot(proxy, tab);
     let wall = classifyCnkiWall(snap.url, snap.title, snap.body);
     if (wall) {
-      if (debug) process.stderr.write(`[debug][cnki] wall after search: ${wall.status} "${wall.reason}" — attempting auto-verification...\n`);
-      const vr = await handleVerification(proxy, tab, wall, { debug, maxAttempts: 2 });
-      if (vr.passed) {
-        if (debug) process.stderr.write(`[debug][cnki] auto-verification passed (${vr.method}), re-reading page...\n`);
-        await sleep(1500);
-        await waitForComplete(proxy, tab);
-        snap = await pageSnapshot(proxy, tab);
-        wall = classifyCnkiWall(snap.url, snap.title, snap.body);
-        if (wall) {
-          return { title, status: STATUS.VERIFICATION_AUTO_FAILED, url: snap.url, reason: `auto-verify failed (${vr.method}), still: ${wall.reason}` };
-        }
-      } else {
-        return {
-          title,
-          status: vr.attempted ? STATUS.VERIFICATION_AUTO_FAILED : wall.status,
-          url: snap.url,
-          reason: vr.attempted ? `automatic verification did not resolve: ${wall.reason}` : wall.reason,
-        };
-      }
+      if (debug) process.stderr.write(`[debug][cnki] wall after search: ${wall.status} "${wall.reason}" — stopping immediately\n`);
+      return {
+        title,
+        status: wall.status,
+        url: snap.url,
+        reason: wall.reason,
+        source: "cnki",
+      };
     }
 
     const hit = await findResultUrl(proxy, tab, title);
@@ -249,34 +265,28 @@ export async function downloadCnkiTitle(proxy, title, outDir, { cnkiUrl = DEFAUL
     }
     wall = classifyCnkiWall(snap.url, snap.title, snap.body);
     if (wall) {
-      if (debug) process.stderr.write(`[debug][cnki] wall after detail nav: ${wall.status} "${wall.reason}" — attempting auto-verification...\n`);
-      const vr = await handleVerification(proxy, tab, wall, { debug, maxAttempts: 2 });
-      if (vr.passed) {
-        if (debug) process.stderr.write(`[debug][cnki] auto-verification passed (${vr.method}), re-reading page...\n`);
-        await sleep(1500);
-        await waitForComplete(proxy, tab);
-        snap = await pageSnapshot(proxy, tab);
-        wall = classifyCnkiWall(snap.url, snap.title, snap.body);
-        if (wall) {
-          return { title, status: STATUS.VERIFICATION_AUTO_FAILED, url: snap.url, reason: `auto-verify failed (${vr.method}), still: ${wall.reason}` };
-        }
-      } else {
-        return {
-          title,
-          status: vr.attempted ? STATUS.VERIFICATION_AUTO_FAILED : wall.status,
-          url: snap.url,
-          reason: vr.attempted ? `automatic verification did not resolve: ${wall.reason}` : wall.reason,
-        };
-      }
+      if (debug) process.stderr.write(`[debug][cnki] wall after detail nav: ${wall.status} "${wall.reason}" — stopping immediately\n`);
+      return {
+        title,
+        status: wall.status,
+        url: snap.url,
+        reason: wall.reason,
+        source: "cnki",
+      };
     }
 
-    const candidates = filterCnkiDownloadCandidates(await findDownloadCandidates(proxy, tab), format);
+    const candidates = filterCnkiDownloadCandidates(await findDownloadCandidates(proxy, tab), format).slice(
+      0,
+      INSTITUTIONAL_LIMITS.MAX_PDF_CANDIDATES
+    );
     if (!candidates.length) {
       if (debug) process.stderr.write(`[debug][cnki] no download candidates. url=${snap.url} title=${snap.title}\n`);
       return { title, status: STATUS.NO_AUTHORIZED_PDF_FOUND, url: snap.url, via: hit.href };
     }
 
-    for (const candidate of candidates) {
+    for (let idx = 0; idx < candidates.length; idx += 1) {
+      if (idx > 0) await sleep(INSTITUTIONAL_LIMITS.PDF_CANDIDATE_DELAY_MS);
+      const candidate = candidates[idx];
       const lower = `${candidate.text} ${candidate.url}`.toLowerCase();
       const ext = lower.includes("caj") ? ".caj" : ".pdf";
       const outPath = path.join(outDir, ext === ".caj" ? "CNKI" : "PDFs", safeCnkiFileName(title, ext));
@@ -301,6 +311,12 @@ export async function downloadCnkiTitle(proxy, title, outDir, { cnkiUrl = DEFAUL
         }
         return result;
       }
+      if (got.httpStatus === 429) {
+        return { title, status: STATUS.RATE_LIMITED, url: snap.url, via: hit.href, reason: "CNKI returned HTTP 429", source: "cnki" };
+      }
+      if (got.httpStatus === 403) {
+        return { title, status: STATUS.PUBLISHER_BLOCKED_WAITING_USER, url: snap.url, via: hit.href, reason: "CNKI returned HTTP 403", source: "cnki" };
+      }
     }
 
     return { title, status: STATUS.PDF_FETCH_FAILED, url: snap.url, via: hit.href, source: "cnki" };
@@ -321,7 +337,11 @@ export async function downloadCnkiDirectUrl(proxy, url, title, outDir, { debug =
     const downloaded = ext === ".pdf"
       ? await fetchToFile(proxy, tab, url, file)
       : await fetchNativeToFile(proxy, tab, url, file, { allowedFormats: ["caj"] });
-    if (!downloaded.ok) return { title, status: STATUS.PDF_FETCH_FAILED, url, err: downloaded.err, source: "cnki" };
+    if (!downloaded.ok) {
+      if (downloaded.httpStatus === 429) return { title, status: STATUS.RATE_LIMITED, url, err: downloaded.err, source: "cnki" };
+      if (downloaded.httpStatus === 403) return { title, status: STATUS.PUBLISHER_BLOCKED_WAITING_USER, url, err: downloaded.err, source: "cnki" };
+      return { title, status: STATUS.PDF_FETCH_FAILED, url, err: downloaded.err, source: "cnki" };
+    }
     const result = {
       title,
       status: ext === ".pdf" ? STATUS.DOWNLOADED : STATUS.NATIVE_FULLTEXT_DOWNLOADED,

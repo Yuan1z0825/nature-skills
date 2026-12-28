@@ -19,9 +19,24 @@
 ## 工作方式
 
 1. 先判断文献语言、出版商和 SI 需求，再决定路由。
-2. 能走合法 API 就优先走 API；API 不通时再降级到 OA / 仓储 / 机构授权路径。
-3. 输出时同时记录访问路径、失败原因和可复用配置，方便后续批量任务。
+2. 优先走**出版商官方 API**（自带限额，安全支持批量）；API 不可用时再走**公共开放仓储 OA**（PMC / arXiv / 非出版商仓储，批量下自动过滤商业出版商直链）。
+3. **高校 IP 防封禁护栏**：机构浏览器路线（Web Access、CNKI、浏览器抓取 SI）**彻底禁止批量抓取，每次运行硬限最多 3 篇**，并强制篇间随机延时、跨进程冷却、小时/日滚动配额，以及遇任何验证码/机器人检查/403/429 立即触发 24 小时熔断。已禁用 Web of Science `--topic` 自动爬取与自动过验证码逻辑。
 4. 全程不绕过付费墙、DRM、验证码或双重认证，也不读取或导出浏览器 cookie、密码、localStorage 或 session 文件。
+
+## 高校 IP 防封禁策略
+
+| 路线 | 批量权限 | 防护规则 |
+|---|---|---|
+| **官方出版商 API**（已配置 Key 的 Elsevier / Springer Nature / IEEE） | 支持 `--dois` 批量 | 遵循出版商官方配额与 HTTP `429` / `Retry-After`；多篇批量下不触发浏览器抓 SI |
+| **公共开放仓储 OA**（PMC / arXiv / 非出版商仓储） | 支持 `--dois` 批量 | 篇间 1.5–2.5s 礼貌间隔；多篇批量下自动跳过商业出版商 `publisher_oa` 网页直链 |
+| **机构浏览器路线**（Web Access / CNKI / `browser_pdf_downloader.mjs`） | **硬限每次最多 3 篇** | 篇间 25–65s 随机延时；跨进程冷却（全局 ≥60s、同出版商/知网 ≥120s）；每小时 ≤5 篇（同出版商 ≤3）、每日 ≤15 篇（同出版商 ≤8）；遇风控/验证码/403/429 立即 24h 熔断 |
+
+查看当前配额与熔断状态，或在人工确认校园会话恢复后手动解除熔断：
+
+```bash
+node scripts/batch_download.mjs --guard-status
+node scripts/batch_download.mjs --reset-circuit-breaker elsevier
+```
 
 ## 下载前必须确认 SI
 
@@ -118,15 +133,16 @@ node scripts/batch_download.mjs \
   --out "./文献自动下载"
 ```
 
-主题检索并下载 SI：
+单篇按需下载正文与 SI（多篇批量下自动跳过浏览器抓 SI，单篇最多 5 个附件且强制 4–8s 间隔）：
 
 ```bash
 node scripts/batch_download.mjs \
-  --topic "rice blast resistance gene" \
-  --count 10 \
+  --dois "10.1007/s00122-021-03957-1" \
   --si \
   --out "./文献自动下载"
 ```
+
+> 注：Web of Science `--topic` 主题爬虫式批量抓取已永久禁用。请先通过开放元数据工具（如 `nature-academic-search` / Crossref）筛选确定 DOI 列表后再下载。
 
 已知合法全文 URL：
 
@@ -149,7 +165,7 @@ node scripts/batch_download.mjs \
 --no-api-fallback-web-for springer_nature
 ```
 
-全批次统一选择也可使用 `--api-fallback-web` 或 `--no-api-fallback-web`。Web Access 复用用户已登录的 Chrome 机构会话；登录、QR、OTP 和复杂验证仍由用户本人完成。
+全批次统一选择也可使用 `--api-fallback-web` 或 `--no-api-fallback-web`，但**所有进入机构浏览器的回退仍受每次硬限 3 篇、跨进程冷却、滚动配额与 24 小时熔断约束**，超限篇目直接返回 `institutional_batch_blocked` 与手动链接。Web Access 复用用户已登录的 Chrome 机构会话；登录、QR、OTP 和任何验证均由用户本人完成。
 
 如果 PMC/Unpaywall 等 OA 检查无法确认文章状态，manifest 会记录 OA assessment 为 `unknown`，但不会把它误标为非 OA；后续仍可使用机构 Web Access 寻找授权全文。
 
@@ -180,8 +196,8 @@ node scripts/batch_download.mjs \
 ## 边界
 
 - 不绕过付费墙，不使用镜像站，也不读取或导出 cookie、密码、localStorage 或 session 文件。
-- 对可见滑块、复选框、机器人校验或简单确认按钮，只在同一已授权浏览器标签页中最多尝试两次，并在页面确认成功后继续。
-- 图片选择、二维码确认、短信/OTP、通行密钥、硬件密钥或双重认证必须由用户本人完成。
+- **不自动破解或尝试通过任何验证码、滑块、Cloudflare Turnstile、ScienceDirect 机器人检查或 reCAPTCHA**；一旦检测到人机校验、403 或 429，立即中止自动化并触发 24 小时熔断，交由用户人工处理。
+- 机构浏览器路线每次运行硬限 3 篇，且禁止通过外部循环或反复调用单篇脚本绕过冷却与配额护栏；批量需求请配置出版商官方 API。
 - 没有合法访问权限时，只报告状态、失败原因和可能替代路线。
 
 ## 相关技能

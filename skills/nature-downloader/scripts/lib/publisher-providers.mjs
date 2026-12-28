@@ -56,6 +56,21 @@ function failureResult(provider, status, extra = {}) {
   };
 }
 
+const MAX_AUTO_RETRY_AFTER_MS = 30_000;
+
+export function parseRetryAfterMs(headerValue, nowMs = Date.now()) {
+  if (headerValue == null || headerValue === "") return null;
+  const text = String(headerValue).trim();
+  if (/^\d+(?:\.\d+)?$/.test(text)) {
+    return Math.max(0, Math.round(Number(text) * 1000));
+  }
+  const parsed = Date.parse(text);
+  if (Number.isFinite(parsed)) {
+    return Math.max(0, parsed - nowMs);
+  }
+  return null;
+}
+
 async function downloadPublisherRequest(article, {
   provider,
   credentials,
@@ -72,21 +87,47 @@ async function downloadPublisherRequest(article, {
   let response;
   const maxAttempts = provider === "elsevier" ? 3 : 1;
   let lastError = "";
+  let retryAfterSeconds = null;
+  let attemptsMade = 0;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    attemptsMade = attempt;
+    let waitMs = 0;
     try {
       response = await fetchImpl(request.url, { ...request.options, signal: AbortSignal.timeout(60000) });
-      if (!(provider === "elsevier" && (response.status === 429 || response.status >= 500) && attempt < maxAttempts)) break;
-      lastError = `HTTP ${response.status}`;
+      if (response.status === 429) {
+        const retryAfterMs = parseRetryAfterMs(response.headers?.get?.("retry-after"));
+        if (retryAfterMs !== null) {
+          retryAfterSeconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
+          // Respect publisher quotas strictly: if the publisher asks for a long pause,
+          // stop retrying immediately instead of hammering the endpoint.
+          if (retryAfterMs > MAX_AUTO_RETRY_AFTER_MS || attempt >= maxAttempts) break;
+          waitMs = retryAfterMs;
+        } else {
+          if (attempt >= maxAttempts) break;
+          waitMs = 1000 * (2 ** (attempt - 1));
+        }
+        lastError = "HTTP 429";
+      } else if (provider === "elsevier" && response.status >= 500 && attempt < maxAttempts) {
+        lastError = `HTTP ${response.status}`;
+        waitMs = 500 * attempt;
+      } else {
+        break;
+      }
     } catch (error) {
       // Fetch errors can contain the request URL, including a Springer service key.
       lastError = provider === "springer_nature" ? "request failed" : String(error?.message || error).slice(0, 200);
-      if (attempt === maxAttempts) break;
+      if (attempt === maxAttempts || provider !== "elsevier") break;
+      waitMs = 500 * attempt;
     }
-    await sleepImpl(250 * attempt);
+    if (waitMs > 0) await sleepImpl(waitMs);
   }
-  if (!response) return failureResult(provider, STATUS.API_FULLTEXT_UNAVAILABLE, { reason: lastError || "request failed", attempts: maxAttempts });
+  if (!response) return failureResult(provider, STATUS.API_FULLTEXT_UNAVAILABLE, { reason: lastError || "request failed", attempts: attemptsMade });
   if (!response.ok) {
-    return failureResult(provider, classifyProviderFailure({ status: response.status }), { httpStatus: response.status, attempts: maxAttempts });
+    return failureResult(provider, classifyProviderFailure({ status: response.status }), {
+      httpStatus: response.status,
+      attempts: attemptsMade,
+      ...(retryAfterSeconds !== null ? { retryAfterSeconds } : {}),
+    });
   }
 
   const saved = await saveFullTextResponse(response, {

@@ -13,6 +13,12 @@ Verified routes are examples, not defaults. Every institution should start from 
 
 > **SI confirmation gate — do this first.** Before downloading any PDF, CAJ, HTML, XML, archive, or attachment, ask whether the user wants Supporting Information. An explicit request for SI counts as yes; an explicit request for正文 only counts as no. Otherwise ask once for the whole batch. Run the downloader with exactly one of `--si` or `--no-si`. Without either flag the script returns `si_confirmation_required` and does not create the output directory.
 
+> **Campus IP safety gate — hard non-bypassable rules.** Publisher and CNKI abuse monitors issue formal warnings or block entire university IP ranges when they observe systematic browser or web-portal scraping. Follow strict route segregation:
+> - **Batch-safe routes (unlimited via `--dois`):** Configured official publisher APIs (`elsevier`, `springer_nature`, `ieee` — bounded by each publisher's own API quota and `429`/`Retry-After`) and dedicated public open repositories (`pmc`, `arxiv`, and non-publisher Unpaywall repositories; multi-paper OA runs automatically skip `publisher_oa` and Crossref `publisherPdfUrl` so Node never sends rapid requests to commercial publisher websites from a campus IP).
+> - **Institutional browser routes (`web_access`, `cnki`, browser SI, `browser_pdf_downloader.mjs`):** **Hard-limited to at most 3 papers per run**, with mandatory in-run pacing (25–45s across publishers; 45–65s same publisher/CNKI), cross-run cooldown (≥60s global; ≥120s same publisher/CNKI), rolling quotas (≤5/hour & ≤15/day global; ≤3/hour & ≤8/day per publisher/CNKI), and a **persistent 24-hour circuit breaker** on any CAPTCHA, robot check, Cloudflare challenge, `403`, or `429`.
+> - **Disabled high-risk features:** Automated Web of Science `--topic` scraping and automatic CAPTCHA/slider/robot-check bypass are permanently disabled. Browser-based SI downloads are skipped in multi-paper runs (`dois.length > 1`) and capped at 5 attachments (4–8s delay each) for single-paper runs.
+> - **No circumvention:** When the guard returns `institutional_batch_blocked`, `institutional_cooldown_active`, `institutional_quota_exceeded`, or `circuit_breaker_tripped`, **NEVER** bypass it via shell/Python loops, sequential single-paper calls, `browser_pdf_downloader.mjs` loops, manual CDP scraping, raw `curl`/`fetch` against publisher portals, or editing/deleting `~/.config/lit-dl/institutional-guard.json`. Return a clear manual download list (Title, DOI, link) and advise configuring an official publisher API key or opening needed papers manually in Chrome.
+
 > **Main workflow.** Normalize the DOI/title and identify language and publisher before routing. Chinese literature always uses CNKI. For English Elsevier, Springer Nature, and IEEE articles with usable provider credentials, try the publisher API first and do not require an OA determination after a successful API download. If that API attempt fails, automatically check legitimate OA sources. Other English publishers check OA first, then use the institutional Web Access route when OA is unavailable.
 
 ```text
@@ -160,17 +166,16 @@ Treat configured institutional login, federation, proxy, and database-login host
 
 ## Boundaries
 
-Use only the user's legitimate institutional access. Do not bypass paywalls, DRM, or two-factor authentication.
+Use only the user's legitimate institutional access. Do not bypass paywalls, DRM, CAPTCHAs, robot checks, or two-factor authentication.
 
-**Verification-first rule:** When a visible slider, checkbox, robot check, or simple verification control appears in the user's authenticated Chrome session, attempt it in the browser before asking the user to intervene. Keep the attempt bounded (at most two attempts on one tab), verify that the challenge disappeared, and continue from that same tab when successful.
+**Zero anti-bot bypass & immediate circuit breaker:** Automatic CAPTCHA, slider, Cloudflare Turnstile, ScienceDirect robot-check, and reCAPTCHA solving is **disabled**. Encountering any verification challenge, abnormal-traffic notice, `403`, or `429` on an institutional browser route is a campus-IP abuse warning signal:
 
-- Slider/drag challenges (including CNKI puzzle sliders): estimate the visible travel distance and simulate a gradual drag.
-- ScienceDirect robot checks, managed Turnstile, and reCAPTCHA checkbox stages: try the visible checkbox once.
-- Simple `Continue`, `Verify`, or equivalent visible controls: click once, then re-check the page state.
+- Stop automated actions immediately (zero retries, zero automated clicks or drags on verification widgets).
+- Let `scripts/lib/institutional-guard.mjs` trip the persistent 24-hour circuit breaker for that publisher/CNKI and halt any remaining institutional items in the run.
+- Leave the challenged tab for the user to inspect manually in Chrome. Never ask the user to paste credentials, OTP codes, or cookies into chat.
+- Only clear a breaker with `node scripts/batch_download.mjs --reset-circuit-breaker <bucket>` after the user explicitly confirms their campus session is healthy and asks to resume.
 
-**User handoff:** Ask the user only after the bounded attempt fails, or immediately when the page requires secret or identity-bearing input such as an image-selection answer, QR approval, SMS/OTP, passkey, hardware key, or two-factor authentication. Keep the challenged tab open and never ask the user to paste credentials or codes into chat.
-
-Avoid unbounded or indiscriminate downloading. Process only the definite paper list confirmed by the user, apply provider-friendly pacing, and leave a clear audit trail of what was downloaded, from where, and whether supporting information was found.
+Avoid unbounded or indiscriminate downloading. Never circumvent `scripts/lib/institutional-guard.mjs` by looping single-paper commands, driving Chrome CDP manually for batches, calling `browser_pdf_downloader.mjs` repeatedly, scraping Web of Science search pages, or modifying `~/.config/lit-dl/institutional-guard.json`. Leave a clear audit trail in `manifest.json` of what was downloaded, what was blocked for campus-IP safety, and whether supporting information was found.
 
 Do not ask the user to paste institutional passwords, database passwords, OTP codes, recovery codes, or session tokens into chat or terminal. If the user offers one of those identity-bearing secrets, decline and use the handoff-login workflow instead. Publisher API keys follow the separate save-on-receipt rule above.
 
@@ -216,14 +221,16 @@ Codex and other agent setups may instead use `.codex\skills` or `.agents\skills`
 
 ## Batch Scope
 
-Definite DOI/title/PMID lists are supported without a fixed per-batch paper-count recommendation.
+Batch behavior is strictly segregated by campus-IP risk:
+
+- **Configured Official Publisher APIs (`elsevier`, `springer_nature`, `ieee`) and Public Open Repositories (`pmc`, `arxiv`, non-publisher Unpaywall repositories):** Supported for definite multi-paper `--dois` lists without an institutional paper-count cap. APIs enforce their own rate limits (`429`/`Retry-After`), multi-paper OA skips commercial `publisher_oa` web links, and multi-paper runs never spawn browser SI downloads.
+- **Institutional Browser Routes (`web_access`, `cnki`, browser SI):** **Hard-limited to at most 3 papers per run**, with mandatory in-run pacing, cross-run cooldowns (≥60s global / ≥120s same publisher), rolling quotas (≤5/hour & ≤15/day global; ≤3/hour & ≤8/day per publisher), and immediate 24-hour circuit-breaker lockout on any anti-bot/403/429 signal.
 
 Operational safeguards:
 
-- pace requests appropriately for each provider and maintain the manifest throughout the batch
-- attempt visible verification controls first; stop after at most two failed attempts, on institutional login expiry, or when an unusual/security-sensitive prompt appears
-
-Do not turn a broad keyword search into unlimited automatic downloading. Do not download whole journal issues, volumes, or large result sets.
+- In mixed `--dois` batches, API and public-repository OA papers download cleanly while institutional-browser papers beyond the 3-paper limit (or blocked by cooldown/quota/breaker) return structured `institutional_batch_blocked` / `institutional_cooldown_active` / `institutional_quota_exceeded` / `circuit_breaker_tripped` entries with `manual_url` — without launching Chrome.
+- Automated Web of Science `--topic` scraping is disabled. Always discover papers through open metadata APIs (such as `nature-academic-search` or Crossref) and pass definite DOIs or exact titles.
+- Do not download whole journal issues, volumes, or large result sets through institutional web portals.
 
 ## Status Categories
 
@@ -250,24 +257,29 @@ carsi_resolved_retry_needed
 publisher_verification_waiting_user
 sciencedirect_robot_check
 retry_after_user_verification
-verification_auto_passed
-verification_auto_failed
 do_not_auto_retry
 url_needs_repair
 library_no_permission
 no_full_text_link
 publisher_blocked_waiting_user
 no_authorized_pdf_found
+rate_limited
+institutional_batch_blocked
+institutional_cooldown_active
+institutional_quota_exceeded
+circuit_breaker_tripped
 failed_after_retry
 ```
 
-Use `verification_auto_passed` when an automatic CAPTCHA/slider/robot check was successfully solved by the skill, and the download then proceeded normally.
+Use `institutional_batch_blocked` when an institutional browser download (`web_access` or `cnki`) is blocked because the run has already reached the hard 3-paper institutional cap. Surface `manual_url` so the user can download manually or configure a publisher API key; never loop around this guard.
 
-Use `verification_auto_failed` when auto-verification was attempted but could not pass the challenge. This is a user-handoff status, not a final failure.
+Use `institutional_cooldown_active` or `institutional_quota_exceeded` when cross-process cooldown (≥60s global / ≥120s per publisher) or rolling hourly/daily quotas block an institutional browser download.
 
-Use `carsi_waiting_user` only when the browser is visibly at an institutional SSO / CAS / CARSI-Shibboleth / OpenAthens / database authentication page. Do not treat this as a final failure.
+Use `circuit_breaker_tripped` when an earlier CAPTCHA, robot check, Cloudflare challenge, `403`, or `429` locked automated institutional browser access for that publisher/CNKI (24 hours) or halted the current run.
 
-Use `publisher_verification_waiting_user` or `sciencedirect_robot_check` when a publisher page shows a verification challenge but no automatic interaction was possible. When a bounded automatic attempt was made and failed, use `verification_auto_failed` instead. None of these is a final download failure.
+Use `carsi_waiting_user` only when the browser is visibly at an institutional SSO / CAS / CARSI-Shibboleth / OpenAthens / database authentication page. Do not treat this as a final failure, and pause remaining institutional items in the run until the user logs in.
+
+Use `publisher_verification_waiting_user` or `sciencedirect_robot_check` when a publisher page shows a verification challenge. Do not attempt automated solving; treat it as a hard stop that trips the circuit breaker and hands off to the user.
 
 Use `open_access_downloaded` when a legitimate open-access route such as PMC, the publisher's OA PDF, arXiv, or another lawful open PDF source provides the downloaded PDF without institutional authorization.
 
@@ -311,20 +323,16 @@ If this hangs or fails:
 - If targets appear but the database/library page is unauthenticated, suspect a stale CDP endpoint, wrong browser, or fresh browser profile before suspecting missing library permission.
 - Do not attempt to read Chrome session files.
 
-## Fast Batch Path (default for 2+ papers — fast & token-efficient)
+## API & Public-Repository Batch Path (with Campus-IP Guard)
 
-For anything beyond a single paper, run `scripts/batch_download.mjs` instead of driving the browser step-by-step. OA and publisher APIs run without CDP; CNKI, Web Access, and requested SI lazily attach to the authenticated browser. Large DOMs and file bytes remain inside the scripts.
-
-The script reads `~/.config/lit-dl/school.json` automatically. When the config contains `discovery.web_of_science_url`, that URL is used as the Web of Science entry; otherwise the script falls back to its compiled default Web of Science URL.
+Run `scripts/batch_download.mjs` for definite DOI lists (especially configured Elsevier / Springer Nature / IEEE APIs and public-repository OA) or bounded 1–3 paper institutional requests. OA and publisher APIs run without CDP; CNKI, Web Access, and single-paper SI lazily attach to the authenticated browser only after `scripts/lib/institutional-guard.mjs` approves the request. Large DOMs and file bytes remain inside the scripts.
 
 ```bash
-# by topic (collects N records from Web of Science Core Collection):
-node scripts/batch_download.mjs --topic "rice blast resistance gene" --count 10 --no-si --out "<project>"
-# by explicit DOIs:
+# by explicit DOIs (API & public-repository OA run unrestricted; institutional browser routes hard-capped at 3/run):
 node scripts/batch_download.mjs --dois "10.1007/s00122-021-03957-1,10.1111/pbi.14066" --no-si --out "<project>"
 # by exact open-access title (arXiv fallback, useful for DOI-less papers):
 node scripts/batch_download.mjs --title "Attention Is All You Need" --open-access --no-si --out "<project>"
-# by Chinese exact title (default CNKI route):
+# by Chinese exact title (default CNKI route, guarded by campus IP cooldown/quota/breaker):
 node scripts/batch_download.mjs --title "乡村振兴背景下数字治理研究" --no-si --out "<project>"
 # by Chinese exact title, PDF only:
 node scripts/batch_download.mjs --title "乡村振兴背景下数字治理研究" --cnki-format pdf --no-si --out "<project>"
@@ -332,10 +340,14 @@ node scripts/batch_download.mjs --title "乡村振兴背景下数字治理研究
 node scripts/batch_download.mjs --title "乡村振兴背景下数字治理研究" --cnki-url "https://kns.cnki.net/kns8s/defaultresult/index" --no-si --out "<project>"
 # by known PDF URL:
 node scripts/batch_download.mjs --pdf-url "https://arxiv.org/pdf/1706.03762" --title "Attention Is All You Need" --no-si --out "<project>"
-# replace --no-si with --si only after the user explicitly requests SI
+# inspect campus-IP guard quotas, cooldowns, and active circuit breakers:
+node scripts/batch_download.mjs --guard-status
+# manually clear a circuit breaker only after the user confirms the campus session is clean:
+node scripts/batch_download.mjs --reset-circuit-breaker elsevier
+# replace --no-si with --si only on single-paper runs after the user explicitly requests SI
 ```
 
-Output includes `{ summary, manifest, results }`. The script writes `<project>/manifest.json` with route, OA evidence, access mode, format, MIME, bytes, SHA-256, SI choice, and typed failures; secret-looking fields are removed recursively. PDFs go under `PDFs/`, native HTML/XML under `FullText/`, CAJ under `CNKI/`, and supplements under `SupportingInformation/`.
+Output includes `{ summary, manifest, results }`. The script writes `<project>/manifest.json` with route, OA evidence, access mode, format, MIME, bytes, SHA-256, SI choice, campus-IP guard blocks/manual URLs, and typed failures; secret-looking fields are removed recursively. PDFs go under `PDFs/`, native HTML/XML under `FullText/`, CAJ under `CNKI/`, and single-paper supplements under `SupportingInformation/`.
 
 **Token discipline (applies to all paths):** never `eval` a whole page DOM, search result, or PDF/SI bytes back into the agent context. Keep large data inside Node/`scripts/*.mjs` and surface only compact status. Reserve interactive `/eval` + `cdp_open_url.mjs` for the single-paper route below or for diagnosing one stuck paper after the batch run.
 

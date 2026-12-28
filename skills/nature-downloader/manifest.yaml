@@ -16,8 +16,10 @@ references:
       path: scripts/configure_school.py
     - condition: configuring or validating Elsevier, Springer Nature, or IEEE API credentials
       path: scripts/configure_credentials.py
-    - condition: batch DOI/title/topic downloads through Web of Science or open-access sources
+    - condition: DOI/title/PDF-URL downloads through official publisher APIs, public open repositories, or campus-guarded institutional access
       path: scripts/batch_download.mjs
+    - condition: campus-IP anti-ban guard (3-paper institutional cap, cooldowns, rolling quotas, and 24h circuit breaker)
+      path: scripts/lib/institutional-guard.mjs
     - condition: publisher API routing, OA fallback, and provider-specific full-text status
       path: scripts/lib/publisher-providers.mjs
     - condition: browser-authenticated PDF fetching and PDF signature checks

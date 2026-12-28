@@ -5,6 +5,8 @@ import {
   chooseDirectUrlRoute,
   chooseRoute,
   hasUsablePublisherCredentials,
+  isBatchSafeProvider,
+  isInstitutionalBrowserProvider,
   parseSiChoice,
 } from "../../scripts/lib/routing.mjs";
 
@@ -82,5 +84,18 @@ describe("literature routing", () => {
     assert.equal(classifyPublisher({ doi: "10.1007/s00122-021-03957-1" }), "springer_nature");
     assert.equal(classifyPublisher({ doi: "10.1109/5.771073" }), "ieee");
     assert.equal(classifyPublisher({ publisher: "Elsevier B.V." }), "elsevier");
+  });
+
+  test("distinguishes batch-safe API/OA providers from campus-guarded institutional routes", () => {
+    assert.equal(isBatchSafeProvider("elsevier", { hasCredentials: true }), true);
+    assert.equal(isBatchSafeProvider("elsevier", { hasCredentials: false }), false);
+    assert.equal(isBatchSafeProvider("springer_nature", { hasCredentials: true }), true);
+    assert.equal(isBatchSafeProvider("ieee", { hasCredentials: true }), true);
+    assert.equal(isBatchSafeProvider("open_access"), true);
+    assert.equal(isBatchSafeProvider("web_access"), false);
+    assert.equal(isBatchSafeProvider("cnki"), false);
+    assert.equal(isInstitutionalBrowserProvider("web_access"), true);
+    assert.equal(isInstitutionalBrowserProvider("cnki"), true);
+    assert.equal(isInstitutionalBrowserProvider("elsevier"), false);
   });
 });
