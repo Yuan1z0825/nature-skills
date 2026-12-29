@@ -14,6 +14,7 @@ on:
       - 'scripts/update-reference-tocs.py'
       - 'scripts/generate-star-history.py'
       - 'scripts/tests/test_generate_star_history.py'
+      - 'tests/test_generate_star_history.py'
       - '.github/workflows/validate-repository.yml'
   push:
     branches:
@@ -30,6 +31,7 @@ on:
       - 'scripts/update-reference-tocs.py'
       - 'scripts/generate-star-history.py'
       - 'scripts/tests/test_generate_star_history.py'
+      - 'tests/test_generate_star_history.py'
       - '.github/workflows/validate-repository.yml'
 
 permissions:
@@ -50,8 +52,8 @@ jobs:
       - name: Run repository validation
         run: python3 scripts/validate-repository.py
 
-      - name: Test star history rendering
-        run: python3 -m unittest scripts/tests/test_generate_star_history.py
+      - name: Test star history fetching and rendering
+        run: python3 -m unittest scripts/tests/test_generate_star_history.py tests/test_generate_star_history.py
 
       - name: Verify reference navigation is current
         run: |

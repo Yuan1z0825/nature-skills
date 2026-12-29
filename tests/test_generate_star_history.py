@@ -4,7 +4,6 @@ import pathlib
 import tempfile
 import unittest
 from unittest import mock
-from types import SimpleNamespace
 
 
 SCRIPT = pathlib.Path(__file__).parents[1] / "scripts" / "generate-star-history.py"
@@ -12,6 +11,20 @@ SPEC = importlib.util.spec_from_file_location("generate_star_history", SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
 SPEC.loader.exec_module(MODULE)
+
+
+def stargazer_page(edges):
+    return {
+        "data": {
+            "repository": {
+                "stargazerCount": len(edges),
+                "stargazers": {
+                    "edges": edges,
+                    "pageInfo": {"hasNextPage": False, "endCursor": None},
+                },
+            }
+        }
+    }
 
 
 class StarHistoryTests(unittest.TestCase):
@@ -56,27 +69,35 @@ class StarHistoryTests(unittest.TestCase):
         self.assertIn("No stars yet", svg)
         self.assertIn("<svg", svg)
 
-    def test_zero_star_fetch_skips_stargazer_request(self):
-        with mock.patch.object(MODULE, "github_json", return_value={"stargazers_count": 0}) as request:
-            self.assertEqual(MODULE.fetch_stargazers("owner/repo", None, 1, 0), (0, []))
-        request.assert_called_once_with("https://api.github.com/repos/owner/repo", None, 0)
+    def test_zero_stars_stop_after_first_graphql_page(self):
+        with mock.patch.object(MODULE, "github_graphql", return_value=stargazer_page([])) as request:
+            self.assertEqual(MODULE.fetch_stargazers("owner/repo", "token", 1, 0), (0, []))
+        request.assert_called_once_with(
+            MODULE.STARGAZERS_QUERY,
+            {
+                "owner": "owner",
+                "name": "repo",
+                "cursor": None,
+                "first": MODULE.PAGE_SIZE,
+                "direction": "ASC",
+            },
+            "token",
+            0,
+        )
 
     def test_unusable_api_response_keeps_existing_chart(self):
         with tempfile.TemporaryDirectory() as directory:
             output = pathlib.Path(directory) / "star-history.svg"
             output.write_text("existing chart", encoding="utf-8")
-            args = SimpleNamespace(
-                repo="owner/repo",
-                token=None,
-                workers=1,
-                retries=0,
-                output=str(output),
-                cache_bust_readme=[],
-            )
-            with mock.patch.object(MODULE, "parse_args", return_value=args), mock.patch.object(
-                MODULE, "fetch_stargazers", return_value=(1, [{"login": "example"}])
+            argv = [str(SCRIPT), "--repo", "owner/repo", "--output", str(output), "--cache", ""]
+            response = stargazer_page([{"starredAt": None}])
+            with (
+                mock.patch("sys.argv", argv),
+                mock.patch.dict("os.environ", {"GITHUB_TOKEN": "token"}),
+                mock.patch.object(MODULE, "github_graphql", return_value=response) as request,
             ):
                 self.assertEqual(MODULE.main(), 0)
+            request.assert_called_once()
             self.assertEqual(output.read_text(encoding="utf-8"), "existing chart")
 
     def test_small_chart_has_integer_y_ticks(self):
