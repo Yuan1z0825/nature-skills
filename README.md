@@ -30,6 +30,19 @@
 请从 https://github.com/Yuan1z0825/nature-skills 帮我完整安装所有的技能。
 ```
 
+**Pi、oh-my-pi 和自定义目录**（Node.js 20+，适用于 Windows PowerShell、macOS 和 Linux）
+
+```sh
+npx github:Yuan1z0825/nature-skills --list
+npx github:Yuan1z0825/nature-skills --agent pi
+npx github:Yuan1z0825/nature-skills --agent oh-my-pi
+npx github:Yuan1z0825/nature-skills --dest "./my skills" --dry-run
+```
+
+选一条安装命令，或不带参数运行以交互选择。已有仓库副本时，可用 `node scripts/install.mjs` 替换命令前两项。`--list` 显示主目录中的配置目录和 PATH 命令检测结果，未检测到的目标也可手动选择。Pi 和 oh-my-pi（别名 `omp`）默认分别写入 `~/.pi/agent/skills` 和 `~/.omp/agent/skills`。使用自定义配置时，通过 `--dest` 指向客户端读取的技能目录。去掉 `--dry-run` 才会复制。安装器只补充缺少的目录，包括 `nature-shared`，会保留已有目录和链接。
+
+原命令 `npx skills add Yuan1z0825/nature-skills --global` 的菜单由 [skills CLI](https://github.com/vercel-labs/skills) 管理。在 1.13.1 中，Pi 归入共享目录 `~/.agents/skills`，因此检测到 Pi 时可能没有单独选项。也可用 `npx skills add Yuan1z0825/nature-skills --global --agent pi`。同一客户端请选一种方式安装，避免重复加载。
+
 <a id="4-快速开始"></a>
 
 ## 2. 快速开始
