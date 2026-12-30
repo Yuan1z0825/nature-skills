@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Standalone installer for npx github:Yuan1z0825/nature-skills and local clones.
+// Standalone installer for GitHub archives and local clones.
 import { accessSync, constants, cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync,
   renameSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
