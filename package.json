@@ -1,0 +1,9 @@
+{
+  "name": "nature-skills",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "bin": { "nature-skills": "scripts/install.mjs" },
+  "files": ["scripts/install.mjs", "skills/"],
+  "engines": { "node": ">=20" }
+}
