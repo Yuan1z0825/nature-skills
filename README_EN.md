@@ -33,10 +33,10 @@ Please install all the skills from https://github.com/Yuan1z0825/nature-skills f
 **Pi, oh-my-pi and custom directories** (Node.js 20+ on Windows PowerShell, macOS or Linux)
 
 ```sh
-npx github:Yuan1z0825/nature-skills --list
-npx github:Yuan1z0825/nature-skills --agent pi
-npx github:Yuan1z0825/nature-skills --agent oh-my-pi
-npx github:Yuan1z0825/nature-skills --dest "./my skills" --dry-run
+npx https://codeload.github.com/Yuan1z0825/nature-skills/tar.gz/refs/heads/main --list
+npx https://codeload.github.com/Yuan1z0825/nature-skills/tar.gz/refs/heads/main --agent pi
+npx https://codeload.github.com/Yuan1z0825/nature-skills/tar.gz/refs/heads/main --agent oh-my-pi
+npx https://codeload.github.com/Yuan1z0825/nature-skills/tar.gz/refs/heads/main --dest "./my skills" --dry-run
 ```
 
 Choose one install command or omit the arguments for an interactive prompt. From a clone, replace the first two words with `node scripts/install.mjs`. `--list` reports configuration directories under your home and commands on PATH. You can select any target even when neither is found. Pi and oh-my-pi (alias `omp`) default to `~/.pi/agent/skills` and `~/.omp/agent/skills` respectively. For custom profiles, point `--dest` at the skills directory your client reads. Remove `--dry-run` to copy files. The installer adds missing directories including `nature-shared` and preserves existing directories and links.
