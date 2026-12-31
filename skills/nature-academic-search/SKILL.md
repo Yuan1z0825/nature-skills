@@ -5,6 +5,8 @@ description: "Search literature across sources, verify or manage citations, and 
 
 # Academic Search — Router
 
+When screening papers or checking novelty, follow `../nature-shared/core/reading-audit.md`. Label abstract-only results and seek counterexamples before judging overlap. Skip this for citation conversion. If the shared file is unavailable, still state the scope inspected, evidence locations and gaps.
+
 ## Routing protocol
 
 For local citation-file conversion with complete supplied records, load

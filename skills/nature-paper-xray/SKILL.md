@@ -17,6 +17,8 @@ Read a paper the way a researcher explains it at a whiteboard to a colleague: wh
 
 The delivered artifact is a Markdown long-read. A section-by-section summary of the paper is a failure mode, not a fallback.
 
+Use `../nature-shared/core/reading-audit.md` to check equations, inspect exhibits and report coverage. Label reconstructed motives as inferences. If the shared file is unavailable, still state the scope inspected, evidence locations and gaps.
+
 ## Default stance
 
 - The method section is a teaching order, not the order the work happened in. The introduction's story is arranged after the fact. The contribution list is written for reviewers.
