@@ -13,6 +13,8 @@ always_load: []
 
 core:
   on_demand:
+    - condition: screening papers, reading closely, checking novelty or auditing reading coverage
+      path: core/reading-audit.md
     - condition: shared ethics, safety, authorship, disclosure, or non-invention guardrails are needed
       path: core/ethics.md
     - condition: human or animal ethics, clinical research, reporting summaries, image integrity, structures, chemistry, taxonomy, geological, archaeological, or palaeontological compliance is involved

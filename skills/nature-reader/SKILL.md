@@ -8,6 +8,8 @@ metadata:
 
 # Full-Paper Markdown Reader — Router
 
+For source-based work, follow the reading checks in `../nature-shared/core/reading-audit.md`. Keep excerpts scoped and map full-reader evidence to source IDs. If the shared file is unavailable, still state the scope inspected, evidence locations and gaps.
+
 ## Routing protocol
 
 First distinguish creating a reader from answering a question or translating an excerpt.

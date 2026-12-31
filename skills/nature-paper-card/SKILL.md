@@ -13,6 +13,8 @@ The skill uses:
 - one paper-type fragment under `static/fragments/paper_type/`;
 - on-demand references for evidence labels, the exact card schema, and research-idea checks.
 
+Follow `../nature-shared/core/reading-audit.md` for claim anchors and reading coverage. Preserve the existing card schema and evidence labels. If the shared file is unavailable, still state the scope inspected, evidence locations and gaps.
+
 ## Routing protocol
 
 Follow these steps every time.
