@@ -132,6 +132,28 @@ class AuthorExportTests(unittest.TestCase):
         self.assertEqual(result.pmid, "21264941")
         self.assertEqual(result.doi, "10.1000/pubmed")
         self.assertEqual(result.y1, "2010/10/05")
+        self.assertEqual((result.start_page, result.end_page), ("123", "130"))
+
+    def test_pubmed_page_range_uses_the_full_last_page(self):
+        xml = """
+        <PubmedArticle>
+          <MedlineCitation>
+            <PMID>26017442</PMID>
+            <Article>
+              <Journal><Title>Nature</Title></Journal>
+              <ArticleTitle>Deep learning.</ArticleTitle>
+              <Pagination>
+                <StartPage>436</StartPage><EndPage>444</EndPage><MedlinePgn>436-44</MedlinePgn>
+              </Pagination>
+            </Article>
+          </MedlineCitation>
+        </PubmedArticle>
+        """
+        result = MODULE.candidate_from_pubmed(ET.fromstring(xml))
+        self.assertEqual((result.start_page, result.end_page), ("436", "444"))
+        self.assertIn("EP  - 444", MODULE.build_ris_record(result).splitlines())
+        self.assertIn("%P 436-444", MODULE.build_enw_record(result).splitlines())
+        self.assertIn("<bib:pages>436-444</bib:pages>", MODULE.build_zotero_rdf_article(result))
 
     def test_pubmed_candidate_replaces_incomplete_crossref_duplicate(self):
         crossref = candidate(authors=["Smith"], author_warnings=["surname only"])

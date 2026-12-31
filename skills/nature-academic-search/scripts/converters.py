@@ -64,6 +64,21 @@ def _extract_year(fields):
     return dp[:4] if dp else ""
 
 
+def _full_page_range(match):
+    prefix, start, end = match.groups()
+    full_end = start[: max(0, len(start) - len(end))] + end
+    if int(full_end) <= int(start):
+        return match.group(0)
+    return f"{prefix}{start}-{prefix}{full_end}"
+
+
+def _extract_pages(fields):
+    # MEDLINE shortens the last page to the digits that change: "436-44" is
+    # 436-444 and "R76-8" is R76-R78. RIS, BibTeX and ENW need the full number.
+    pages = _get_first(fields, "PG")
+    return re.sub(r"(?<![\w.-])([A-Za-z]*)(\d+)-(\d+)(?![\w-])", _full_page_range, pages)
+
+
 # ── MEDLINE -> RIS ──────────────────────────────────────────────
 
 def medline_to_ris(fields):
@@ -95,7 +110,7 @@ def medline_to_ris(fields):
     if ip:
         lines.append(f"IS  - {ip}")
 
-    pg = _get_first(fields, "PG")
+    pg = _extract_pages(fields)
     if pg and "-" in pg:
         sp, ep = pg.split("-", 1)
         lines.append(f"SP  - {sp.strip()}")
@@ -164,7 +179,7 @@ def medline_to_bib(fields):
     if ip:
         lines.append(f"  number  = {{{ip}}},")
 
-    pg = _get_first(fields, "PG")
+    pg = _extract_pages(fields)
     if pg:
         lines.append(f"  pages   = {{{pg.replace('-', '--')}}},")
 
@@ -440,7 +455,7 @@ def medline_to_enw(fields):
     if ip:
         lines.append(f"%N {ip}")
 
-    pg = _get_first(fields, "PG")
+    pg = _extract_pages(fields)
     if pg:
         lines.append(f"%P {pg}")
 

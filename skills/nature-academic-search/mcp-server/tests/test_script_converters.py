@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 
 
@@ -51,6 +53,33 @@ def test_medline_bibtex_authors_are_surname_comma_initials():
 def test_medline_bibtex_leaves_collective_names_alone():
     bib = converters.medline_to_bib({"PMID": ["1"], "AU": ["World Health Organization"], "TI": ["T"]})
     assert "author  = { World Health Organization }" in bib
+
+
+@pytest.mark.parametrize(
+    ("pg", "start", "end"),
+    [
+        ("436-44", "436", "444"),
+        ("1193-234", "1193", "1234"),
+        ("R76-8", "R76", "R78"),
+        ("1187-94.e4", "1187", "1194.e4"),
+        ("691-694", "691", "694"),
+        ("72.e1-72.e4", "72.e1", "72.e4"),
+    ],
+)
+def test_medline_page_ranges_are_written_in_full(pg, start, end):
+    nbib = f"PMID- 26017442\nTI  - Deep learning.\nPG  - {pg}\n"
+
+    ris = converters.convert_from_medline(nbib, "ris").splitlines()
+    assert f"SP  - {start}" in ris
+    assert f"EP  - {end}" in ris
+    assert f"  pages   = {{{start}--{end}}}," in converters.convert_from_medline(nbib, "bib").splitlines()
+    assert f"%P {start}-{end}" in converters.convert_from_medline(nbib, "enw").splitlines()
+
+
+@pytest.mark.parametrize("pg", ["e1000097", "031304", "iii-viii", "2016-03-0123", "2017-10"])
+def test_medline_pages_that_are_not_shortened_ranges_are_kept(pg):
+    enw = converters.convert_from_medline(f"PMID- 1\nPG  - {pg}\n", "enw")
+    assert f"%P {pg}" in enw.splitlines()
 
 
 def test_zero_retries_still_makes_one_attempt(tmp_path):
