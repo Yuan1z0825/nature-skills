@@ -134,7 +134,7 @@ npx https://codeload.github.com/Yuan1z0825/nature-skills/tar.gz/refs/heads/main 
       <img width="300" alt="Agent 科研交流群" src="https://github.com/user-attachments/assets/28d1886a-69be-46bc-a1cb-777d7510ddab" />
     </td>
     <td align="center">
-      <b>添加个人微信请备注来意</b><br>
+      <b>添加个人微信请备注单位-姓名，否则不予通过</b><br>
       <img width="300" alt="添加个人微信请备注来意" src="https://github.com/user-attachments/assets/88e6b293-bda3-4094-94f9-aff4aa5a8842" />
     </td>
   </tr>
