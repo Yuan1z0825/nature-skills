@@ -30,18 +30,7 @@ Copy this message into the chat of an agent that supports skill installation.
 Please install all the skills from https://github.com/Yuan1z0825/nature-skills for me.
 ```
 
-**Pi, oh-my-pi and custom directories** (Node.js 20+ on Windows PowerShell, macOS or Linux)
-
-```sh
-npx https://codeload.github.com/Yuan1z0825/nature-skills/tar.gz/refs/heads/main --list
-npx https://codeload.github.com/Yuan1z0825/nature-skills/tar.gz/refs/heads/main --agent pi
-npx https://codeload.github.com/Yuan1z0825/nature-skills/tar.gz/refs/heads/main --agent oh-my-pi
-npx https://codeload.github.com/Yuan1z0825/nature-skills/tar.gz/refs/heads/main --dest "./my skills" --dry-run
-```
-
-Choose one install command or omit the arguments for an interactive prompt. From a clone, replace the first two words with `node scripts/install.mjs`. `--list` reports configuration directories under your home and commands on PATH. You can select any target even when neither is found. Pi and oh-my-pi (alias `omp`) default to `~/.pi/agent/skills` and `~/.omp/agent/skills` respectively. For custom profiles, point `--dest` at the skills directory your client reads. Remove `--dry-run` to copy files. The installer adds missing directories including `nature-shared` and preserves existing directories and links.
-
-The [skills CLI](https://github.com/vercel-labs/skills) controls the menu in `npx skills add Yuan1z0825/nature-skills --global`. Version 1.13.1 groups Pi under the shared `~/.agents/skills` directory, so it can detect Pi without listing a separate choice. You can also run `npx skills add Yuan1z0825/nature-skills --global --agent pi`. Choose one installation method per client to avoid duplicate discovery.
+Using Pi, oh-my-pi or a custom directory? See the [advanced installation guide](docs/advanced-installation_EN.md).
 
 <a id="4-quick-start"></a>
 
