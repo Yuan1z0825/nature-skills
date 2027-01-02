@@ -217,6 +217,53 @@ class TestCrossRefSearch:
         assert "Smith" in citation
         assert "2023" in citation
 
+    @pytest.mark.parametrize(
+        ("authors", "expected"),
+        [
+            ([{"name": "Example Research Consortium"}], ["Example Research Consortium"]),
+            (
+                [
+                    {"given": "Alice", "family": "Smith"},
+                    {"name": "Research Group, East and West", "given": None, "family": None},
+                    {"given": "Bob", "family": "Jones", "name": "Ignored literal"},
+                    {"name": "Lab Three"},
+                    {"name": "Lab Four"},
+                    {"name": "Lab Five"},
+                ],
+                [
+                    "Alice Smith",
+                    "Research Group, East and West",
+                    "Bob Jones",
+                    "Lab Three",
+                    "Lab Four",
+                    "Lab Five",
+                ],
+            ),
+        ],
+    )
+    @patch("sources.crossref.get_config")
+    @patch("sources.crossref.requests.get")
+    def test_search_and_detail_preserve_collective_authors(
+        self, mock_get, mock_config, authors, expected
+    ):
+        mock_config.return_value = _make_crossref_config()
+        item = {"title": ["Synthetic title"], "DOI": "10.0000/synthetic", "author": authors}
+        mock_resp = MagicMock()
+        mock_resp.json.side_effect = [
+            {"message": {"total-results": 1, "items": [item]}},
+            {"message": item},
+        ]
+        mock_get.return_value = mock_resp
+
+        from sources.crossref import CrossRefSource
+
+        source = CrossRefSource()
+        searched = source.search("synthetic title")["results"][0]
+        detailed = source.get_by_doi("10.0000/synthetic")
+        expected_search = expected[:5] + (["et al."] if len(expected) > 5 else [])
+        assert searched["authors"] == expected_search
+        assert detailed["authors"] == expected
+
 
 # ===================================================================
 # 2. PubMed tests

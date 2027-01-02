@@ -99,3 +99,76 @@ def test_zero_retries_reports_failure_instead_of_crashing(tmp_path):
         ok, message = format_converter.download_crossref("10.1/x", str(tmp_path), "ris", retries=0)
     assert not ok
     assert "boom" in message
+
+
+@pytest.mark.parametrize(
+    ("authors", "ris_names", "bib_names"),
+    [
+        (
+            [{"name": "Example Research Consortium"}],
+            ["Example Research Consortium,"],
+            "{Example Research Consortium}",
+        ),
+        (
+            [
+                {"family": "Smith", "given": "Alice"},
+                {"name": "Research Group, East and West"},
+                {"family": "Jones", "given": "Bob"},
+            ],
+            ["Smith, Alice", "Research Group,, East and West,", "Jones, Bob"],
+            "Smith, Alice and {Research Group, East and West} and Jones, Bob",
+        ),
+        (
+            [{"family": "Smith", "given": "Alice", "name": "Ignored literal"}],
+            ["Smith, Alice"],
+            "Smith, Alice",
+        ),
+        (
+            [{"name": r"Research {Group} \ Lab & 100% #1_$^~"}],
+            [r"Research {Group} \ Lab & 100% #1_$^~,"],
+            (
+                r"{Research \textbraceleft{}Group\textbraceright{} \textbackslash{} Lab"
+                r" \& 100\% \#1\_\$\textasciicircum{}\textasciitilde{}}"
+            ),
+        ),
+        (
+            [{"name": "Example } Lab"}, {"name": ""}, {}],
+            ["Example } Lab,"],
+            r"{Example \textbraceright{} Lab}",
+        ),
+    ],
+)
+@pytest.mark.parametrize("fmt", ["ris", "bib", "enw"])
+def test_crossref_download_preserves_corporate_author_names(authors, ris_names, bib_names, fmt):
+    import json
+    from unittest.mock import mock_open
+
+    payload = {
+        "message": {
+            "title": ["Synthetic title"],
+            "author": authors,
+            "issued": {"date-parts": [[2024]]},
+            "DOI": "10.0000/synthetic",
+        }
+    }
+    response = MagicMock()
+    response.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+    writer = mock_open()
+    with (
+        patch.object(format_converter, "urlopen", return_value=response),
+        patch.object(format_converter, "DELAY", 0),
+        patch.object(format_converter, "open", writer, create=True),
+    ):
+        ok, name = format_converter.download_crossref("10.0000/synthetic", ".", fmt)
+    assert ok, name
+    writer.return_value.write.assert_called_once()
+    content = writer.return_value.write.call_args.args[0]
+    if fmt == "ris":
+        assert [line[6:] for line in content.splitlines() if line.startswith("AU  - ")] == ris_names
+    elif fmt == "enw":
+        assert [line[3:] for line in content.splitlines() if line.startswith("%A ")] == ris_names
+    else:
+        assert f"  author  = {{ {bib_names} }}," in content.splitlines()
+        # This fix preserves the existing citation-key convention.
+        key = authors[0].get("family", "unknown").lower()
+        assert content.startswith(f"@article{{{key}2024,\n")
