@@ -75,13 +75,13 @@
 <table>
   <tr>
     <td align="center" width="68%">
-      <a href="https://apiciyuan.top/">
+      <a href="https://apiciyuan.net/">
         <img src="assets/nature-ai-gpt-claude-service.png" alt="Nature AI GPT 与 Claude 代充及成品号服务" width="100%">
       </a>
       <br>
       <strong>Nature AI 充值卡网</strong>
       <br>
-      <a href="https://apiciyuan.top/">https://apiciyuan.top/</a>
+      <a href="https://apiciyuan.net/">https://apiciyuan.net/</a>
     </td>
     <td align="center" width="32%">
 <img width="688" height="636" alt="image" src="assets/nature-ai-wecom-support.png" />
