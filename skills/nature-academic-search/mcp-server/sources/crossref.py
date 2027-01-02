@@ -152,7 +152,8 @@ class CrossRefSource:
         """
         subset = author_list[:limit] if limit else author_list
         names = [
-            f"{a.get('given', '')} {a.get('family', '')}".strip()
+            f"{a.get('given') or ''} {a.get('family') or ''}".strip()
+            or (a.get("name") or "").strip()
             for a in subset
         ]
         if limit and len(author_list) > limit:
