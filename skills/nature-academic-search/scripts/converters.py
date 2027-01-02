@@ -198,6 +198,35 @@ def medline_to_bib(fields):
     return "\n".join(lines) + "\n"
 
 
+def _crossref_corporate_author(author):
+    """Return a literal CrossRef organization name, not a personal name."""
+    if author.get("family") or author.get("given"):
+        return ""
+    return ris_escape(author.get("name"))
+
+
+def _endnote_corporate_author(name):
+    """Keep collective authors intact in RIS and EndNote tagged output."""
+    return name.rstrip(",").strip().replace(",", ",,") + ","
+
+
+def _bibtex_corporate_author(name):
+    """Protect an organization name from BibTeX's personal-name parser."""
+    escaped = name.translate(str.maketrans({
+        "\\": r"\textbackslash{}",
+        "{": r"\textbraceleft{}",
+        "}": r"\textbraceright{}",
+        "&": r"\&",
+        "%": r"\%",
+        "$": r"\$",
+        "#": r"\#",
+        "_": r"\_",
+        "^": r"\textasciicircum{}",
+        "~": r"\textasciitilde{}",
+    }))
+    return "{" + escaped + "}"
+
+
 # ── CrossRef JSON -> RIS ─────────────────────────────────────────
 
 def crossref_to_ris(data):
@@ -210,6 +239,8 @@ def crossref_to_ris(data):
         given = author.get("given", "")
         if family:
             lines.append(f"AU  - {ris_escape(family)}, {ris_escape(given)}")
+        elif collective := _crossref_corporate_author(author):
+            lines.append(f"AU  - {_endnote_corporate_author(collective)}")
 
     title = msg.get("title", [])
     if title:
@@ -279,6 +310,8 @@ def crossref_to_bib(data):
         given = author.get("given", "")
         if family:
             authors.append(f"{family}, {given}")
+        elif collective := _crossref_corporate_author(author):
+            authors.append(_bibtex_corporate_author(collective))
     if authors:
         lines.append(f"  author  = {{ {' and '.join(authors)} }},")
 
@@ -490,6 +523,8 @@ def crossref_to_enw(data):
         given = author.get("given", "")
         if family:
             lines.append(f"%A {ris_escape(family)}, {ris_escape(given)}")
+        elif collective := _crossref_corporate_author(author):
+            lines.append(f"%A {_endnote_corporate_author(collective)}")
 
     container = msg.get("container-title", [])
     if container:
